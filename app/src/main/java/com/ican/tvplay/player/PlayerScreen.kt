@@ -17,6 +17,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -3713,11 +3714,27 @@ private fun EpisodeGridDialog(
                                 .padding(horizontal = 16.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
+                            // 选中态与首页顶部 Tab 同款：字号不变、仅绘制层放大 + 颜色过渡，
+                            // 切换时缩放/变色各 100ms（切走反向缩回）；Tab 宽度不变，相邻 Tab 不位移
+                            val textScale by animateFloatAsState(
+                                targetValue = if (isSelected) GRID_TAB_SELECTED_SCALE else 1f,
+                                animationSpec = tween(GRID_TAB_TEXT_ANIM_MS),
+                                label = "gridTabTextScale",
+                            )
+                            val textColor by animateColorAsState(
+                                targetValue = if (isSelected) MiuixTheme.colorScheme.primary
+                                else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                animationSpec = tween(GRID_TAB_TEXT_ANIM_MS),
+                                label = "gridTabTextColor",
+                            )
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) MiuixTheme.colorScheme.primary
-                                else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                color = textColor,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = textScale
+                                    scaleY = textScale
+                                },
                             )
                         }
                     }
@@ -6020,6 +6037,13 @@ private fun PlayerErrorScreen(
 }
 
 private const val HIDE_DELAY_MS = 5_000L
+
+/**
+ * 选集弹窗顶部分页 Tab 的选中态：字号不变、绘制层放大 1.19 倍（视觉上大一号），
+ * 与首页顶部 Tab（HomeScreen.TAB_SELECTED_SCALE / TAB_TEXT_ANIM_MS）同一套手法与时长
+ */
+private const val GRID_TAB_SELECTED_SCALE = 19f / 16f
+private const val GRID_TAB_TEXT_ANIM_MS = 100
 
 /** 网盘类站源选集标题的体积前缀：[2.8GB] / 【512MB】等，可连续出现多个，全屏标题展示前剔除 */
 private val EPISODE_SIZE_PREFIX =
