@@ -291,7 +291,7 @@ private fun FavoriteCard(
             // pressable 在外层：按压蒙层跟随 Sink 缩放一起缩小（与 VideoCard 同序）
             .pressable(
                 interactionSource = null,
-                indication = SinkFeedback(),
+                indication = SinkFeedback(sinkAmount = 0.96f),
                 delay = null,
             )
             .tvCardEffect(
@@ -618,7 +618,8 @@ private fun HistoryCard(
     // squircle 的自定义 Path 只能走 stencil，逐卡裁剪是滚动里的实打实开销
     val cardShape = remember(corner) { RoundedCornerShape(corner) }
     val captionScrim = remember { posterCaptionScrim(span = 1f) }
-    val sinkFeedback = remember { SinkFeedback() }
+    // 按压缩放与视频卡对齐（0.96），全套卡片同一个手感
+    val sinkFeedback = remember { SinkFeedback(sinkAmount = 0.96f) }
     val badgeShape = remember { RoundedCornerShape(percent = 50) }
     val zeroMargin = remember { PaddingValues(0.dp) }
     // 卡片配色只能在组合里取（CardDefaults.defaultColors 是 @Composable），无法 remember
