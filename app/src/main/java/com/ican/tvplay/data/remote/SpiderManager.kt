@@ -261,6 +261,12 @@ class SpiderManager(private val appContext: Context) {
 
     /** detailContent(List ids) → JSON {list} */
     suspend fun detailContent(spider: Any, ids: List<String>): String = withContext(Dispatchers.IO) {
+        // 临时诊断（仅 debug 包）：记录每次调用的来源栈。
+        // 背景：网盘 jar 详情失败时会反射取栈顶 Activity 并 finish()，一次点击里详情被调两次就会
+        // 连关播放页和首页（直接回桌面），这里用来找出第二处调用方，定位完删除。
+        if (com.ican.tvplay.BuildConfig.DEBUG) {
+            Log.d("ICAN_DETAIL", "detailContent ids=$ids 调用栈:\n" + Log.getStackTraceString(Throwable()))
+        }
         lockOf(spider).withLock {
             runCatching {
                 spider.javaClass.getMethod("detailContent", List::class.java)
