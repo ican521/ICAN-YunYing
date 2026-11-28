@@ -292,6 +292,11 @@ class SpiderManager(private val appContext: Context) {
     /** playerContent(flag, id, List vipFlags) → JSON {url, header, parse, jx} */
     suspend fun playerContent(spider: Any, flag: String, id: String): String =
         withContext(Dispatchers.IO) {
+            // 临时诊断（仅 debug 包）：网盘 jar 在详情/解析失败时会反射 finish 栈顶 Activity，
+            // 这里记录每次解析来源栈，定位是哪一次调用把首页关掉的，定位完删除。
+            if (com.ican.tvplay.BuildConfig.DEBUG) {
+                Log.d("ICAN_SPIDER", "playerContent flag=$flag id=$id 调用栈:\n" + Log.getStackTraceString(Throwable()))
+            }
             lockOf(spider).withLock {
                 runCatching {
                     spider.javaClass.getMethod(

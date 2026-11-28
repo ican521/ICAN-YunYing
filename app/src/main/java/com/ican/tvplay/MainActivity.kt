@@ -314,4 +314,15 @@ class MainActivity : ComponentActivity() {
             Players.requestExitPlayer()
         }
     }
+
+    /** 临时诊断（仅 debug 包）：抓「谁把首页 finish 掉」，定位完删除 */
+    override fun finish() {
+        if (com.ican.tvplay.BuildConfig.DEBUG) {
+            android.util.Log.d(
+                "ICAN_EXIT",
+                "MainActivity.finish 调用栈:\n" + android.util.Log.getStackTraceString(Throwable()),
+            )
+        }
+        super.finish()
+    }
 }

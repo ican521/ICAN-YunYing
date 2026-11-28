@@ -332,6 +332,17 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         }
     }
 
+    /** 临时诊断（仅 debug 包）：抓「谁把播放页 finish 掉」，定位完删除 */
+    override fun finish() {
+        if (com.ican.tvplay.BuildConfig.DEBUG) {
+            android.util.Log.d(
+                "ICAN_EXIT",
+                "PlayerActivity.finish 调用栈:\n" + android.util.Log.getStackTraceString(Throwable()),
+            )
+        }
+        super.finish()
+    }
+
     companion object {
         const val EXTRA_VIDEO_ID = "extra_video_id"
         const val EXTRA_EPISODE_INDEX = "extra_episode_index"
