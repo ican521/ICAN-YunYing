@@ -3442,6 +3442,9 @@ private fun EpisodeSection(
     // userScrolled：仅用户在列表 / 网格弹窗里点出别的集才置 true；
     // 进页、异步到位、倒序切换等自动定位一律零动画；声明在函数体顶部，供 Column 内 effect/chip 与块外弹窗 onSelect 共用
     var userScrolled by remember { mutableStateOf(false) }
+    // 切换正序/倒序后要把选集行停在新顺序的最前面（倒序时最前就是正序的最后一集），
+    // 而不是自动滚到「当前正在播的那一集」；只改定位，不切集、不影响播放
+    var anchorToTop by remember { mutableStateOf(false) }
 
     Column {
         Row(
@@ -3463,7 +3466,12 @@ private fun EpisodeSection(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                    ) { reversedEp = !reversedEp },
+                    ) {
+                        reversedEp = !reversedEp
+                        // 换序后回到新顺序的开头（倒序 = 正序最后一集），不跟随选中集
+                        anchorToTop = true
+                        userScrolled = false
+                    },
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
@@ -3492,10 +3500,19 @@ private fun EpisodeSection(
         )
         // 用户点击平滑滚动时，让落定的 chip 与边缘留出半个列表间距（仅 animate 分支加，自动定位不加）
         val paddingHalfPx = with(LocalDensity.current) { (Spacing.dialogItemGap / 2).toPx() }
-        LaunchedEffect(selectedDispIdx, lineEpisodes.size) {
+        LaunchedEffect(selectedDispIdx, lineEpisodes.size, anchorToTop) {
             val animate = userScrolled
             userScrolled = false
-            if (lineEpisodes.isEmpty() || selectedDispIdx !in 0 until lineEpisodes.size) return@LaunchedEffect
+            if (lineEpisodes.isEmpty()) return@LaunchedEffect
+            // 刚切正序/倒序：停在新顺序的第一项（倒序的第一项 = 正序的最后一集），
+            // 不跟随当前选中集（选中的那集仍保持高亮，只是不再被滚到视野里）
+            if (anchorToTop) {
+                anchorToTop = false
+                snapshotFlow { listState.layoutInfo.totalItemsCount }.filter { it > 0 }.first()
+                listState.scrollToItem(0)
+                return@LaunchedEffect
+            }
+            if (selectedDispIdx !in 0 until lineEpisodes.size) return@LaunchedEffect
             snapshotFlow { listState.layoutInfo.totalItemsCount }
                 .filter { it > selectedDispIdx }
                 .first()
