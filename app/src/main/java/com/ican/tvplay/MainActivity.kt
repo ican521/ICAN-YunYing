@@ -314,4 +314,13 @@ class MainActivity : ComponentActivity() {
             Players.requestExitPlayer()
         }
     }
+
+    /** 临时诊断：抓「谁把首页 finish 掉」（跨站源搜索页点卡片后整 App 回桌面的排查用，定位完删除） */
+    override fun finish() {
+        android.util.Log.d(
+            "ICAN_EXIT",
+            "MainActivity.finish 调用栈:\n" + android.util.Log.getStackTraceString(Throwable()),
+        )
+        super.finish()
+    }
 }
