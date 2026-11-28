@@ -794,14 +794,26 @@ fun PlayerScreen(
         if (needAsyncDetail) {
             video = v
             initialized = true
+            var detailTimedOut = false
             val full = runCatching {
-                // 首等 15s；超时只是「等不及」，detailOnce 的请求在 detailScope 里继续跑并未取消。
-                // 慢站源（如玩偶哥哥，多跳网盘）冷启动首次详情常 >15s：复用同一在途请求再最多等 45s，
-                // 期间预览小窗持续转圈，加载完自动进入；仍失败才走错误页
-                withTimeoutOrNull(DETAIL_TIMEOUT_MS) {
-                    loadSiteDetail(metaEntry!!.site, metaEntry.siteKey, metaEntry.jarSpec, v!!.id)
-                } ?: kotlinx.coroutines.withTimeout(DETAIL_SLOW_TIMEOUT_MS) {
-                    loadSiteDetail(metaEntry!!.site, metaEntry.siteKey, metaEntry.jarSpec, v!!.id)
+                // 首等 15s；只有「真的超时」才复用同一在途请求继续等 45s。
+                // 详情返回 null（站源失效 / 解析失败）是终态，绝不能再发第二次请求：
+                // 网盘类 jar（BpanSo/Pan）详情失败时会反射取栈顶 Activity 并 finish()，
+                // 调两次就会连关播放页和首页（直接回桌面）。fongmi 全流程只调一次详情。
+                val first = try {
+                    kotlinx.coroutines.withTimeout(DETAIL_TIMEOUT_MS) {
+                        loadSiteDetail(metaEntry!!.site, metaEntry.siteKey, metaEntry.jarSpec, v!!.id)
+                    }
+                } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                    detailTimedOut = true
+                    null
+                }
+                if (detailTimedOut) {
+                    kotlinx.coroutines.withTimeout(DETAIL_SLOW_TIMEOUT_MS) {
+                        loadSiteDetail(metaEntry!!.site, metaEntry.siteKey, metaEntry.jarSpec, v!!.id)
+                    }
+                } else {
+                    first
                 }
             }.getOrNull()
             v = if (full != null) {
