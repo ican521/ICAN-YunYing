@@ -64,7 +64,7 @@ import top.yukonga.miuix.kmp.utils.pressable
  * 低版本自动回退 RoundedCornerShape；底色由 Card colors 提供，兼作海报加载占位色）。
  *
  * 交互分两层，与 miuix Card 可点版内部结构同构：
- * - [pressable] + SinkFeedback：按压形变（整卡缩到 0.94，spring(0.8f, 600f)，delay=null 立即下沉）。
+ * - [pressable] + SinkFeedback：按压形变（整卡缩到 0.96，spring(0.8f, 600f)，delay=null 立即下沉）。
  *   放在修饰链最前面，整卡（含内容）一起缩，不加底衬也不铺投影；
  *   轮廓靠页面底色（#EDEDED）与纯白卡片的亮度反差撑出来，缩小时露出页面底色不出现异物色块。
  * - [tvCardEffect]：焦点放大/发光描边 + MiuixIndication 按压蒙层（无水波纹）+ 遥控器点击。
