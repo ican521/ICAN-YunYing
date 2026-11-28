@@ -277,8 +277,10 @@ private fun handlePlayClick(
 ) {
     val entry = vm.siteEntry(siteKey) ?: return
     Players.cacheVideo(video, siteKey, entry.site, entry.jarSpec)
-    // 点击即预取详情：与页面转场并行，播放页直接命中缓存，省掉慢站源的一段等待
-    vm.prefetchDetail(video, siteKey)
+    // 与 fongmi 一致：搜索页绝不在卡片上直接调 spider 的 detailContent。
+    // 网盘类 jar（如 BpanSo/Pan）在详情失败时会反射取「当前栈顶 Activity」并 finish()，
+    // 搜索页调一次 + 播放页再调一次会连关两个 Activity（播放页关掉后栈顶变成本页宿主
+    // MainActivity，被第二次一起关掉 → 直接回桌面）。详情统一由播放页 loadSiteDetail 拉一次。
 
     // preInit=false: 让 PlayerScreen 自己补详情并调 Players.start()，此时 SurfaceView 已 attach，时序正确
     onPlay(video.id, 0, "", false)
