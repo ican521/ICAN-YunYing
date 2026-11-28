@@ -937,9 +937,16 @@ fun PlayerScreen(
         }
     }
 
-    // 解析并播放（video 变化也触发：自动换站源后整片替换重解析）
+    // 解析请求去重（对齐 fongmi VodPlaybackState 的 pendingRequest / isDetailRequested：
+    // 同一份「站 + 片 + 线路 + 集 + 画质 + 刷新轮次」只允许发起一次 playerContent）。
+    // 详情/历史回填会重新给 video 赋值（同 id、新对象），若把 video 实体当 effect key，
+    // LaunchedEffect 会为同一集再解析一次；网盘类 jar 每次 playerContent 都重弹扫码窗，
+    // 后一个把前一个顶掉，表现就是进播放页时扫码窗闪一下。
+    var activeParseKey by remember { mutableStateOf("") }
+
+    // 解析并播放（换站源/换线路/换集时 key 变化才重解析，同一份请求不重复解析）
     LaunchedEffect(
-        initialized, historyLoaded, video, episodeIndex, lineFlag, qualityRequest, refreshNonce,
+        initialized, historyLoaded, video?.id, episodeIndex, lineFlag, qualityRequest, refreshNonce,
     ) {
         if (!initialized) return@LaunchedEffect
         // 历史进度/所选线路还没还原就解析，会先用「第 0 集 + 空线路」白解析一次，
@@ -953,11 +960,19 @@ fun PlayerScreen(
         }
         val v = video ?: return@LaunchedEffect
         val episode = lineEpisodes.getOrNull(episodeIndex) ?: return@LaunchedEffect
+        val cached = Players.cachedVideo?.takeIf { it.video.id == v.id }
+        val curFlag = playLine?.flag ?: v.playFrom
+        // 同一次解析请求（站/片/线路/集/画质/刷新轮次全相同）直接跳过，避免 jar 被连调两次
+        val parseKey = listOf(
+            v.id, cached?.site?.key.orEmpty(), curFlag,
+            episodeIndex.toString(), qualityRequest.toString(), refreshNonce.toString(),
+        ).joinToString("|")
+        if (parseKey == activeParseKey) return@LaunchedEffect
+        activeParseKey = parseKey
         val pos = pendingPosition
         pendingPosition = 0L
 
         try {
-            val cached = Players.cachedVideo?.takeIf { it.video.id == v.id }
             val source = when {
                 cached?.site != null -> {
                     // 跨站源：在播放页内解析（某些网盘 jar 在 playerContent 时触发扫码弹窗，
@@ -966,7 +981,7 @@ fun PlayerScreen(
                         site = cached.site,
                         jarSpec = cached.jarSpec,
                         playUrl = episode.playUrl,
-                        flag = playLine?.flag ?: v.playFrom,
+                        flag = curFlag,
                         qualityPosition = qualityRequest,
                     )
                 }
@@ -977,7 +992,7 @@ fun PlayerScreen(
                 }
                 else -> {
                     container.videoRepository.resolvePlaySource(
-                        v, episode, playLine?.flag ?: v.playFrom, qualityRequest,
+                        v, episode, curFlag, qualityRequest,
                     )
                 }
             }
@@ -1000,7 +1015,7 @@ fun PlayerScreen(
             // 注册播放上下文：通知栏展示 / 上一集下一集 / 后台片尾自动切集依赖
             Players.playbackContext = Players.PlaybackContext(
                 video = v,
-                lineFlag = playLine?.flag ?: v.playFrom,
+                lineFlag = curFlag,
                 episodes = lineEpisodes,
                 episodeIndex = episodeIndex,
                 openingMs = openingMs,
@@ -1016,7 +1031,11 @@ fun PlayerScreen(
             // 真正开播后才允许写历史（此前 player 为空，落库会把进度清零）
             playbackStarted = true
         } catch (t: Throwable) {
-            if (t is kotlinx.coroutines.CancellationException) throw t
+            if (t is kotlinx.coroutines.CancellationException) {
+                // 本轮解析被新一轮请求取消：放掉去重标记，让新请求能正常发起
+                if (activeParseKey == parseKey) activeParseKey = ""
+                throw t
+            }
             android.util.Log.e("PlayerScreen", "resolve/play fail: ${v.id} ep=$episodeIndex", t)
             Players.notifyError("播放地址解析失败，该站源可能不支持此影片，请切换线路或站源重试")
         } finally {
