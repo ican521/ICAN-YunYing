@@ -105,10 +105,10 @@ fun VideoCard(
         modifier = modifier
             .then(if (width != null) Modifier.width(width) else Modifier)
             .aspectRatio(aspectRatio)
-            // 按压下沉放在最外层：整卡连同内容一起缩到 0.94
+            // 按压下沉放在最外层：整卡连同内容一起缩到 0.96（默认 0.94，这里调轻一档试手感）
             .pressable(
                 interactionSource = null,
-                indication = SinkFeedback(),
+                indication = SinkFeedback(sinkAmount = 0.96f),
                 delay = null,
             )
             // 不铺投影：轮廓靠页面底色（#EDEDED）与纯白卡片的亮度反差撑出来，
