@@ -39,3 +39,7 @@ apk_check_tmp/
 
 # 过程截图与抓取稿（uiautomator dump / prefs 导出等），仅本地留档，不入库
 docs/tmp/
+
+# 开发用 UI 静态预览稿（*预览.html），仅本地看效果，不入库
+*预览.html
+/预览-*.html
