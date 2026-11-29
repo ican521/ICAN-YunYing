@@ -3,6 +3,9 @@ package com.ican.tvplay.ui
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -27,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -69,10 +73,12 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 
+/** 冷启动淡入时长：黑窗口底色 → 首页整页渐显，太快看不出过渡，太慢显得启动卡 */
+private const val LAUNCH_FADE_IN_MS = 450
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun AppRoot() {
-    val appViewModel = appViewModel { AppViewModel(this) }
+fun AppRoot() {    val appViewModel = appViewModel { AppViewModel(this) }
     val updatesViewModel = appViewModel { UpdatesViewModel(this) }
 
     // 启动自动弹出的「今日更新」面板（当天有更新且今天还没弹过时展示一次）
@@ -84,6 +90,20 @@ fun AppRoot() {
     val themeColor by appViewModel.themeColor.collectAsStateWithLifecycle()
     val configReady by appViewModel.configReady.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // 冷启动淡入：窗口底色是纯黑（themes.xml window_background + MainActivity 强制不透明黑），
+    // Compose 首帧落屏后如果直接贴上去，观感就是「黑屏 → 首页啪地闪出」。
+    // 这里让整页 alpha 从 0 渐变到 1，黑底作为起点，首页是渐渐显出来的。
+    // 只在 Activity 首次组合时跑一次：切页/画中画/回前台都不重播。
+    val launchAlpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        // 等首帧真正落屏再起动画，避免动画跑在首页还没画出来的那几帧里
+        withFrameNanos { }
+        launchAlpha.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = LAUNCH_FADE_IN_MS, easing = FastOutSlowInEasing),
+        )
+    }
 
     /** 未配置接口时拦截播放，统一提示 */
     val guardPlay: () -> Boolean = {
@@ -208,6 +228,12 @@ fun AppRoot() {
             if (pipTransition || videoPresent) androidx.compose.ui.graphics.Color.Black
             else MiuixTheme.colorScheme.surface
         val navCornerRadius = if (pipTransition) 0.dp else rememberNavSystemCornerRadius()
+        // 整页淡入层：alpha 只在冷启动那 450ms 内小于 1，结束后恒为 1（不产生额外离屏合成）
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = launchAlpha.value },
+        ) {
         Scaffold(
             containerColor = rootBackground,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -427,6 +453,7 @@ fun AppRoot() {
                 },
             )
 
+        }
         }
         }
         }
