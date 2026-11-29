@@ -775,7 +775,21 @@ fun PlayerScreen(
         settings.setPlayerSpeed(1f)
         // 跨站源场景优先：MultiSourceSearchScreen 提前 cache 的视频直接命中，
         // 避免先在 VideoRepository 的当前站点上发起慢查询（错站查询既慢又可能查错视频）
-        var v = Players.consumeCachedVideo(videoId)?.video
+        val entryCached = Players.consumeCachedVideo(videoId)
+        // 对齐 fongmi：跨页只传「元数据」（id/标题/封面/站点/jarSpec），选集与播放地址基本都进播放页现拉。
+        // entryCached 里可能是上一次进详情时缓存下来的完整详情，网盘类站源的分享 token
+        // （sToken / share_fid_token）几十分钟就失效，复用只会拿回「获取到无效链接」。
+        // 唯一例外：刚拉到的（60s 内，例如追番弹窗点播放时已经现拉过一次）直接沿用，
+        // 否则会把网盘 jar 的 detailContent 连调两次（该 jar 连调两次会弹窗互踢、甚至 finish 掉页面）。
+        // site == null 的是推送/直链临时视频，episode.playUrl 就是真实地址，必须原样保留。
+        var v = entryCached?.video?.let { item ->
+            val stale = System.currentTimeMillis() - entryCached.fetchedAt > CACHED_DETAIL_FRESH_MS
+            if (entryCached.site != null && stale) {
+                item.copy(playSources = emptyList(), episodes = emptyList())
+            } else {
+                item
+            }
+        }
         // 库里已有的这条记录：续播状态与封面回填都读这一份（fongmi 从历史续播时把
         // history.getVodPic() 带进播放页，详情再拿 checkPic 单向补空）
         val savedHistory = container.historyDao.observeOne(videoId).first()
@@ -5959,6 +5973,12 @@ private const val AUTO_NEXT_DELAY_MS = 1_200L
 
 /** 播放页内补拉完整详情的超时：避免慢/坏站源让骨架无限转圈 */
 private const val DETAIL_TIMEOUT_MS = 15_000L
+
+/**
+ * 入口带进来的详情可用多久：只覆盖「同一次点击链路」（追番弹窗现拉 → 跳播放页），
+ * 超过就得在播放页重新拉一次，否则网盘源的分享 token 可能已经失效。
+ */
+private const val CACHED_DETAIL_FRESH_MS = 60_000L
 
 /** 首等超时后，复用同一在途详情请求的额外等待上限（慢站源多跳网盘冷启动可 >15s） */
 private const val DETAIL_SLOW_TIMEOUT_MS = 45_000L

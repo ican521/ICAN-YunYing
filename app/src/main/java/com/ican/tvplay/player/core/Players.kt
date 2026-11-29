@@ -374,6 +374,8 @@ object Players {
         /** 跨站源来源站点与 jar 规格：播放页内延迟解析播放地址用（jar 扫码弹窗等交互需在播放页触发） */
         val site: com.ican.tvplay.data.remote.TvBoxSite? = null,
         val jarSpec: String = "",
+        /** 这份详情是什么时候拉到的：只在「同一次点击链路」里当传参用，久了必须重拉（网盘 token 会过期） */
+        val fetchedAt: Long = System.currentTimeMillis(),
     )
     var cachedVideo: CachedVideo? = null
         private set
