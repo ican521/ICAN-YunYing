@@ -36,6 +36,11 @@ private const val TAG = "Spider"
  *  好源一般 1s 内返回，10s 足够判死（荐影这类连 socket 都连不上的源不必等 20s） */
 private const val HOME_CONTENT_TIMEOUT_MS = 10_000L
 
+/** playerContent 最长等待：照 fongmi `Constant.TIMEOUT_VOD`(30s) —— 网盘 jar 取直链/扫码
+ *  可能十几秒，30s 既够慢源也不至于让播放页无限转圈；超时后按解析失败处理并走换线兜底。
+ *  与 homeContent 不同：超时不丢弃实例（fongmi 也不丢），保持一致。 */
+private const val PLAYER_CONTENT_TIMEOUT_MS = 30_000L
+
 /**
  * TVBox Spider（csp_Xxx）加载器：
  * - 下载伪装成 .jpg 的 jar 到私有目录（去除 `;md5;xxx` 后缀，可选 md5 校验）
@@ -289,7 +294,17 @@ class SpiderManager(private val appContext: Context) {
             }.onFailure { Log.e(TAG, "searchContent fail key=$key", it) }.getOrDefault("")
         }
 
-    /** playerContent(flag, id, List vipFlags) → JSON {url, header, parse, jx} */
+    /**
+     * playerContent(flag, id, List vipFlags) → JSON {url, header, parse, jx}
+     *
+     * 超时对齐 fongmi：`Constant.TIMEOUT_VOD`(30s) 的 `Task.submit(callable, timeout)`
+     * —— 到点让上层拿到超时错误（播放页错误态 + 换线兜底），并用 `cancel(true)` 中断
+     * 还卡在 jar 里的线程；这里用 `withTimeout` + `runInterruptible` 实现同一效果。
+     * 超时抛 IOException 而不是 CancellationException：CancellationException 会被播放页
+     * 当成「请求被新一轮顶掉」直接吞掉，不能变成可重试的错误。
+     * 注意：fongmi 超时后不重建 jar 实例，这里也保持一致（不 discardSpider）——若 jar 内部
+     * 卡在不可中断的 ReentrantLock 上，换线路仍会排队，需重进播放页/App 才能恢复。
+     */
     suspend fun playerContent(spider: Any, flag: String, id: String): String =
         withContext(Dispatchers.IO) {
             // 临时诊断（仅 debug 包）：网盘 jar 在详情/解析失败时会反射 finish 栈顶 Activity，
@@ -297,16 +312,30 @@ class SpiderManager(private val appContext: Context) {
             if (com.ican.tvplay.BuildConfig.DEBUG) {
                 Log.d("ICAN_SPIDER", "playerContent flag=$flag id=$id 调用栈:\n" + Log.getStackTraceString(Throwable()))
             }
-            lockOf(spider).withLock {
-                runCatching {
-                    spider.javaClass.getMethod(
-                        "playerContent",
-                        String::class.java,
-                        String::class.java,
-                        List::class.java,
-                    ).invoke(spider, flag, id, vipFlags) as? String ?: ""
+            try {
+                withTimeout(PLAYER_CONTENT_TIMEOUT_MS) {
+                    lockOf(spider).withLock {
+                        // runInterruptible：协程被取消/超时时打断阻塞在 jar 里的线程
+                        runInterruptible(Dispatchers.IO) {
+                            spider.javaClass.getMethod(
+                                "playerContent",
+                                String::class.java,
+                                String::class.java,
+                                List::class.java,
+                            ).invoke(spider, flag, id, vipFlags) as? String ?: ""
+                        }
+                    }
                 }
-            }.onFailure { Log.e(TAG, "playerContent fail flag=$flag id=$id", it) }.getOrDefault("")
+            } catch (t: TimeoutCancellationException) {
+                Log.w(TAG, "playerContent timeout(${PLAYER_CONTENT_TIMEOUT_MS}ms) flag=$flag id=${id.take(120)}")
+                throw java.io.IOException("playerContent timeout after ${PLAYER_CONTENT_TIMEOUT_MS}ms")
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                // 被新一轮解析顶掉（换集/换线/下拉刷新）属正常取消，原样上抛给播放页处理
+                throw t
+            } catch (t: Throwable) {
+                Log.e(TAG, "playerContent fail flag=$flag id=$id", t)
+                ""
+            }
         }
 
     /**
