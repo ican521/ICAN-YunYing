@@ -14,9 +14,6 @@ import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -50,6 +47,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 启动页（照搬 fongmi）：必须在 super.onCreate 之前 install。
+        // 承载体是系统 splash（品牌底色 + 应用 logo，见 Theme.TvPlay.Splash），
+        // 首帧画出后由 Java 侧监听器自己淡出，所以点开 App 看到的是「自己画的启动页」，
+        // 而不是一层纯黑/纯白遮罩。
+        SplashInstaller.install(this)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // 擦掉小窗重开是热恢复（onRestart，无 onCreate）：搜索框仍持有 Compose 焦点，
@@ -88,22 +90,7 @@ class MainActivity : ComponentActivity() {
         }
         handleOpenPlayerIntent(intent)
         setContent {
-            // 启动页叠在首页之上：黑底图标淡出后露出首页（系统的 Android 12+ splash 观感一致，过渡连续）
-            val splashBg = if ((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
-            ) {
-                androidx.compose.ui.graphics.Color.Black
-            } else {
-                androidx.compose.ui.graphics.Color.White
-            }
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(splashBg),
-            ) {
-                AppRoot()
-                com.ican.tvplay.ui.SplashOverlay()
-            }
+            AppRoot()
         }
     }
 

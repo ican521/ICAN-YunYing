@@ -14,4 +14,14 @@
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="r">shortEdges</item>
     </style>
 
+    <!-- 启动页主题（照搬 fongmi Theme.Splash）：点开 App 看到的是自己画的启动页
+         ——品牌底色 + 应用 logo，而不是系统的纯黑/纯白空遮罩。
+         底色跟窗口底色同源（深色黑/浅色白），logo 用位图 splash_logo.png。 -->
+    <style name="Theme.TvPlay.Splash" parent="Theme.SplashScreen">
+        <item name="postSplashScreenTheme">@style/Theme.TvPlay</item>
+        <item name="windowSplashScreenBackground">@color/window_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="windowSplashScreenAnimationDuration">300</item>
+    </style>
+
 </resources>
