@@ -770,8 +770,31 @@ object Players {
         playerView = view
         view.useController = false
         view.player = player
+        hoistSubtitleView(view)
         attachSubtitleView(view.subtitleView)
         Log.d(TAG, "bindPlayerView view=$view player=$player")
+    }
+
+    /**
+     * 字幕层上提：media3 1.11 的 exo_subtitles 挂在 AspectRatioFrameLayout（画面矩形）里，
+     * FIT 模式下字幕被卡在画面内，上下黑边永远进不去（fongmi 的字幕是全屏可用的）。
+     * 这里把 SubtitleView 从画面容器搬到 PlayerView 根 FrameLayout，字幕就铺满整个播放区，
+     * 全屏时能落到底部黑边上。PlayerView 仍持有同一个 subtitleView 引用，字幕/样式/位置逻辑不变。
+     */
+    private fun hoistSubtitleView(view: PlayerView) {
+        val sv = view.subtitleView ?: return
+        val parent = sv.parent as? android.view.ViewGroup ?: return
+        if (parent === view) return
+        runCatching {
+            parent.removeView(sv)
+            view.addView(
+                sv,
+                android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }.onFailure { Log.e(TAG, "hoistSubtitleView failed", it) }
     }
 
     /** 视图销毁时解绑（仅当是当前绑定的视图才清空，防止全屏/竖屏切换时误清新绑定） */
