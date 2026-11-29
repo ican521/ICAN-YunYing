@@ -19,6 +19,9 @@ public final class SplashInstaller {
     /** 启动页最短停留（ms）：太短会像闪一下，配合淡出观感才像正式启动页（KernelSU 同款 500ms） */
     private static final long MIN_SHOW_MS = 500L;
 
+    /** 撤下时的淡出时长（ms） */
+    private static final long FADE_OUT_MS = 500L;
+
     /** 必须在 Activity.onCreate 的 super 之前调用 */
     public static void install(Activity activity) {
         SplashScreen splashScreen = SplashScreen.installSplashScreen(activity);
@@ -30,7 +33,7 @@ public final class SplashInstaller {
         splashScreen.setOnExitAnimationListener(provider -> {
             provider.getView().animate()
                     .alpha(0f)
-                    .setDuration(320L)
+                    .setDuration(FADE_OUT_MS)
                     .setInterpolator(new DecelerateInterpolator())
                     .withEndAction(provider::remove)
                     .start();
