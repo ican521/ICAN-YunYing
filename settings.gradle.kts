@@ -22,6 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ICAN-YunYing"
+rootProject.name = "Sutra-Film"
 include(":app")
 include(":baselineprofile")
+

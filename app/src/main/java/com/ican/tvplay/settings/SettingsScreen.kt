@@ -383,8 +383,8 @@ fun SettingsScreen(
             )
             ArrowPreference(
                 title = "GitHub项目地址",
-                summary = "https://github.com/ican521/ICAN-YunYing",
-                onClick = { openLink(context, "https://github.com/ican521/ICAN-YunYing") },
+                summary = "https://github.com/ican521/Sutra-Film",
+                onClick = { openLink(context, "https://github.com/ican521/Sutra-Film") },
             )
             InfoRow("应用名称", "鼠条影视")
             InfoRow("版本", BuildConfig.VERSION_NAME)
@@ -722,4 +722,5 @@ private fun columnOptions(default: Int): List<String> {
     val to = default + 3
     return listOf("默认") + (from..to).map { it.toString() }
 }
+
 
