@@ -2405,6 +2405,7 @@ private fun PortraitPlayLayout(
                 episodeIndex = episodeIndex,
                 onEpisodeSelect = onEpisodeSelect,
                 onLineChange = onLineChange,
+                onEpisodeReselect = onEnterFullscreen,
             )
         }
     } else {
@@ -2419,6 +2420,7 @@ private fun PortraitPlayLayout(
             episodeIndex = episodeIndex,
             onEpisodeSelect = onEpisodeSelect,
             onLineChange = onLineChange,
+            onEpisodeReselect = onEnterFullscreen,
         )
     }
 
@@ -2459,6 +2461,8 @@ private fun DetailInfoColumn(
     episodeIndex: Int,
     onEpisodeSelect: (Int) -> Unit,
     onLineChange: (String) -> Unit,
+    /** 重复点当前已选中的集：对齐 fongmi shouldEnterFullscreen，直接转全屏、不重解析 */
+    onEpisodeReselect: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -2506,6 +2510,7 @@ private fun DetailInfoColumn(
             lineEpisodes = lineEpisodes,
             episodeIndex = episodeIndex,
             onEpisodeSelect = onEpisodeSelect,
+            onEpisodeReselect = onEpisodeReselect,
             horizontalPadding = pageHorizontalPadding(),
         )
 
@@ -2722,6 +2727,7 @@ private fun LandscapePlayLayout(
                     lineEpisodes = lineEpisodes,
                     episodeIndex = episodeIndex,
                     onEpisodeSelect = onEpisodeSelect,
+                    onEpisodeReselect = onEnterFullscreen,
                     horizontalPadding = pageHorizontal,
                 )
                 DescriptionSection(v = current, modifier = Modifier.padding(horizontal = pageHorizontal))
@@ -3472,6 +3478,8 @@ private fun EpisodeSection(
     lineEpisodes: List<Episode>,
     episodeIndex: Int,
     onEpisodeSelect: (Int) -> Unit,
+    /** 重复点当前已选中的集：对齐 fongmi shouldEnterFullscreen，直接转全屏、不重解析 */
+    onEpisodeReselect: () -> Unit = {},
     horizontalPadding: Dp,
 ) {
     var showEpisodeGrid by remember { mutableStateOf(false) }
@@ -3586,7 +3594,15 @@ private fun EpisodeSection(
                 EpisodeChip(
                     title = ep.title,
                     selected = idx == episodeIndex,
-                    onClick = { if (idx != episodeIndex) userScrolled = true; onEpisodeSelect(idx) },
+                    // fongmi VideoActivity.onItemClick：点当前已选中的集 → 转全屏，不再选一遍
+                    onClick = {
+                        if (idx == episodeIndex) {
+                            onEpisodeReselect()
+                        } else {
+                            userScrolled = true
+                            onEpisodeSelect(idx)
+                        }
+                    },
                     enforceMinHeight = false,
                 )
             }
@@ -3600,8 +3616,13 @@ private fun EpisodeSection(
         // 倒序仅作用于播放页选集行；"更多"弹窗始终正序显示
         reversed = false,
         onSelect = { idx ->
-            if (idx != episodeIndex) userScrolled = true
-            onEpisodeSelect(idx)
+            if (idx == episodeIndex) {
+                // 同 chip：当前集再点一次 → 转全屏（fongmi shouldEnterFullscreen）
+                onEpisodeReselect()
+            } else {
+                userScrolled = true
+                onEpisodeSelect(idx)
+            }
             showEpisodeGrid = false
         },
         onDismiss = { showEpisodeGrid = false },
