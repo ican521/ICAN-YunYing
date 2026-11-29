@@ -19,9 +19,10 @@
     <style name="Theme.TvPlay.Splash" parent="Theme.SplashScreen">
         <item name="postSplashScreenTheme">@style/Theme.TvPlay</item>
         <item name="windowSplashScreenBackground">@color/window_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_roundphoto</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_roundphoto</item>
         <item name="windowSplashScreenAnimationDuration">500</item>
     </style>
 
 </resources>
+
 
