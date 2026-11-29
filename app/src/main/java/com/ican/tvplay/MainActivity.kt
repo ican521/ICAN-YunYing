@@ -64,10 +64,12 @@ class MainActivity : ComponentActivity() {
             android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
         )
-        // 窗口底色强制不透明黑：小窗/过渡期间 Compose 内容可能比窗口少 1px（dp 取整），
+        // 窗口底色跟随系统深/浅色（深色黑、浅色白），与启动页同色：
+        // 冷启时窗口先于 Compose 首帧亮起，颜色不一致会看到一帧跳色。
+        // 不透明仍然强制：小窗/过渡期间 Compose 内容可能比窗口少 1px（dp 取整），
         // 窗口底色若为透明，这条缝会直接透出桌面的图标/壁纸。
         window.setBackgroundDrawable(
-            android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK),
+            android.graphics.drawable.ColorDrawable(windowBackgroundColor()),
         )
         // 实测窗口格式为 TRANSLUCENT（系统/edge-to-edge 造成），即使铺了黑色背景，
         // 1px 的结构缝仍会透出壁纸，表现为小窗底部/放大过程中的白线。强制不透明表面。
@@ -87,15 +89,29 @@ class MainActivity : ComponentActivity() {
         handleOpenPlayerIntent(intent)
         setContent {
             // 启动页叠在首页之上：黑底图标淡出后露出首页（系统的 Android 12+ splash 观感一致，过渡连续）
+            val splashBg = if ((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            ) {
+                androidx.compose.ui.graphics.Color.Black
+            } else {
+                androidx.compose.ui.graphics.Color.White
+            }
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(androidx.compose.ui.graphics.Color.Black),
+                    .background(splashBg),
             ) {
                 AppRoot()
                 com.ican.tvplay.ui.SplashOverlay()
             }
         }
+    }
+
+    /** 窗口底色：跟随系统深/浅色，与启动页、主题 window_background 同色 */
+    private fun windowBackgroundColor(): Int {
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        return if (night) android.graphics.Color.BLACK else android.graphics.Color.WHITE
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -216,6 +232,13 @@ class MainActivity : ComponentActivity() {
                 androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
                 androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
                     .hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            }
+            // 小窗里是视频画面，窗口底色一律压黑：浅色系统下若还是白底，
+            // 内容比窗口少的那 1px 会露出白线（老问题，这里只在小窗期间切黑）
+            runCatching {
+                window.setBackgroundDrawable(
+                    android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK),
+                )
             }
             // fongmi 同款：进小窗不暂停，继续播放
         }
