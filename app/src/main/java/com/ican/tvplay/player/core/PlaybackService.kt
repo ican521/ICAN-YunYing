@@ -187,7 +187,7 @@ class PlaybackService : Service() {
     private fun buildNotification(): Notification {
         val ctx = Players.playbackContext
         val playing = Players.state.value.playing
-        val title = ctx?.video?.title ?: "ICAN云影"
+        val title = ctx?.video?.title ?: "鼠条影视"
         val text = ctx?.let { c ->
             c.episodes.getOrNull(c.episodeIndex)?.title?.takeIf { it.isNotBlank() } ?: "视频播放中"
         } ?: "视频播放中"
@@ -263,3 +263,4 @@ class PlaybackService : Service() {
         }
     }
 }
+

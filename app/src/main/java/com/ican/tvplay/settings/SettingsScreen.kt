@@ -386,7 +386,7 @@ fun SettingsScreen(
                 summary = "https://github.com/ican521/ICAN-YunYing",
                 onClick = { openLink(context, "https://github.com/ican521/ICAN-YunYing") },
             )
-            InfoRow("应用名称", "ICAN云影")
+            InfoRow("应用名称", "鼠条影视")
             InfoRow("版本", BuildConfig.VERSION_NAME)
         }
         }
@@ -722,3 +722,4 @@ private fun columnOptions(default: Int): List<String> {
     val to = default + 3
     return listOf("默认") + (from..to).map { it.toString() }
 }
+
