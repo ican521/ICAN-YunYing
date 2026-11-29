@@ -525,7 +525,8 @@ fun PlayerScreen(
     // 常驻唯一 AndroidView，竖屏↔全屏↔画中画切换时 Surface 不销毁，消除切换黑屏。
     // 渲染方式来自设置（设置→播放设置→视频渲染）：
     //   SURFACE（默认）由系统合成器独立出层，HDR 片源的 10bit/PQ 直通（缩放动画可能滞后一帧）；
-    //   TEXTURE 画面参与 View 合成，缩放跟手、圆角可裁、播完能抓静帧，但 HDR 会被压成 SDR。
+    //   TEXTURE 画面参与 View 合成，缩放跟手、播完能抓静帧，但 HDR 会被压成 SDR。
+    //   （两种渲染的圆角都能裁：小窗档统一用 graphicsLayer(Offscreen) 离屏合成兜住 Surface）
     // 另：HDR 片源（EXO 读到 PQ/HLG）粘滞置位 playerState.forceSurface，本片源强制走 Surface 直通。
     // media3 的 surface_type 只在 inflate 时读 attrs、运行期改不了，所以切换时按设置重建这一个
     // PlayerView（Player 实例不动，音频继续，画面重新 attach）；AndroidView 节点用 key 强制重建。
@@ -1954,7 +1955,8 @@ fun PlayerScreen(
                 // 横版档位（平板，含平板竖屏）：小窗静止态、放大/缩回动画中、已放大全屏
                 // 全程使用同一套 offset/宽高修饰符（静止值恰为 38% 小窗），
                 // 不在动画修饰符与 statusBarsPadding 静态修饰符之间切换，避免收敛瞬间上跳
-                // 圆角：换 TextureView 后视频参与 View 合成，可由 graphicsLayer 直接裁剪；
+                // 圆角：graphicsLayer + Offscreen 离屏合成，TextureView 与 SurfaceView 都能裁到
+                // （Surface 本来不吃父级裁剪，靠离屏合成兜住，代价是这一档每帧多一次整幅拷贝）；
                 // 小窗 16dp，放大过程中与窗口同步插值到设备屏幕圆角
                 landLayout ->
                     Modifier

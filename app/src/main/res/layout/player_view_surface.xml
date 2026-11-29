@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SurfaceView 渲染（设置→播放设置→视频渲染 切到「SurfaceView」时使用）：
      画面由系统合成器以独立图层输出，解码器的 10bit/PQ 元数据可以直通到屏幕，
-     HDR 片源才可能真 HDR；代价是缩放动画可能滞后一帧、圆角裁剪不生效。 -->
+     HDR 片源才可能真 HDR；代价是缩放动画可能滞后一帧、播完的静帧替身抓不到。
+     圆角裁剪仍然生效：横屏预览小窗用 graphicsLayer(Offscreen) 离屏合成来裁，实测裁得到。 -->
 <androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/player_view"

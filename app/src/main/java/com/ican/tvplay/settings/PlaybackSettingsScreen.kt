@@ -114,9 +114,9 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                         OverlayDropdownPreference(
                             title = "视频渲染",
                             summary = if (surface) {
-                                "独立出层，支持 HDR10/HLG 直通屏幕"
+                                "独立出层，HDR10/HLG 直通屏幕（小窗圆角仍能裁）"
                             } else {
-                                "画面作为普通 View 参与合成，支持圆角，HDR 会映射为 SDR"
+                                "画面作为普通 View 参与合成，缩放跟手，HDR 会映射为 SDR"
                             },
                             items = listOf("TextureView", "SurfaceView"),
                             selectedIndex = if (surface) 1 else 0,
@@ -195,8 +195,9 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                             Text(
-                                text = "SurfaceView：画面交给系统合成器独立出层，HDR10/HLG 片源的 10bit/PQ 可直通到屏幕；" +
-                                    "代价是缩放动画可能滞后一帧、圆角裁剪不生效，播完的静帧替身也不再抓取。",
+                                text = "SurfaceView：画面交给系统合成器独立出层，HDR10/HLG 片源的 10bit/PQ 才有机会直通到屏幕；" +
+                                    "代价是缩放动画可能滞后一帧、播完的静帧替身也不再抓取。" +
+                                    "圆角照样能裁——预览小窗靠离屏合成实现，实测裁剪不影响出画。",
                                 modifier = Modifier.padding(top = 8.dp),
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp,
