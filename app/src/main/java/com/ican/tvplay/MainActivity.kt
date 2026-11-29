@@ -14,6 +14,9 @@ import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -83,7 +86,15 @@ class MainActivity : ComponentActivity() {
         }
         handleOpenPlayerIntent(intent)
         setContent {
-            AppRoot()
+            // 启动页叠在首页之上：黑底图标淡出后露出首页（系统的 Android 12+ splash 观感一致，过渡连续）
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.ui.graphics.Color.Black),
+            ) {
+                AppRoot()
+                com.ican.tvplay.ui.SplashOverlay()
+            }
         }
     }
 
