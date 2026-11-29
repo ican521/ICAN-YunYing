@@ -14,16 +14,14 @@
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="r">shortEdges</item>
     </style>
 
-    <!-- 启动页主题：系统开屏只留品牌底色，图标设为透明。
-         系统（HyperOS 尤其）会无视 windowSplashScreenAnimatedIcon、直接把应用图标铺成方块，
-         所以图标这件事交给 Compose 自绘（ui/SplashOverlay.kt），那里能保证是正圆、也能自己控淡出。 -->
+    <!-- 启动页主题：品牌底色 + 圆角矩形图标（与应用图标同一张图，保证桌面/开屏形状一致）。
+         停留 500ms 后由 SplashInstaller 淡出 500ms 揭开首页。 -->
     <style name="Theme.TvPlay.Splash" parent="Theme.SplashScreen">
         <item name="postSplashScreenTheme">@style/Theme.TvPlay</item>
         <item name="windowSplashScreenBackground">@color/window_background</item>
-        <!-- 系统自绘的图标底圆（KernelSU 同款）：底色与开屏底色一致，圆形 logo 落在里面 -->
-        <item name="windowSplashScreenIconBackgroundColor">@color/window_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_splash_activity</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_roundphoto</item>
         <item name="windowSplashScreenAnimationDuration">500</item>
     </style>
 
 </resources>
+
