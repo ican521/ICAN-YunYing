@@ -50,6 +50,7 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true"
+            android:icon="@mipmap/ic_splash_activity"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.TvPlay.Splash"

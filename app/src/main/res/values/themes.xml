@@ -20,10 +20,10 @@
     <style name="Theme.TvPlay.Splash" parent="Theme.SplashScreen">
         <item name="postSplashScreenTheme">@style/Theme.TvPlay</item>
         <item name="windowSplashScreenBackground">@color/window_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_transparent</item>
-        <item name="windowSplashScreenAnimationDuration">0</item>
-        <!-- 开屏窗口自己画「底色 + 圆形 logo」：系统撤窗口前一直可见 -->
-        <item name="android:windowBackground">@drawable/splash_window_bg</item>
+        <!-- 系统自绘的图标底圆（KernelSU 同款）：底色与开屏底色一致，圆形 logo 落在里面 -->
+        <item name="windowSplashScreenIconBackgroundColor">@color/window_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_splash_activity</item>
+        <item name="windowSplashScreenAnimationDuration">500</item>
     </style>
 
 </resources>

@@ -16,10 +16,17 @@ public final class SplashInstaller {
     private SplashInstaller() {
     }
 
+    /** 启动页最短停留（ms）：太短会像闪一下，配合淡出观感才像正式启动页（KernelSU 同款 500ms） */
+    private static final long MIN_SHOW_MS = 500L;
+
     /** 必须在 Activity.onCreate 的 super 之前调用 */
     public static void install(Activity activity) {
         SplashScreen splashScreen = SplashScreen.installSplashScreen(activity);
-        // 首帧画出后自己淡出：启动页（品牌底 + logo）渐隐，露出下面已经画好的首页
+        final long startedAt = android.os.SystemClock.uptimeMillis();
+        // 至少显示 MIN_SHOW_MS 再撤，避免首帧画得很快时启动页一闪而过
+        splashScreen.setKeepOnScreenCondition(
+                () -> android.os.SystemClock.uptimeMillis() - startedAt < MIN_SHOW_MS);
+        // 撤下时淡出：启动页（品牌底 + 圆形 logo）渐隐，露出下面已经画好的首页
         splashScreen.setOnExitAnimationListener(provider -> {
             provider.getView().animate()
                     .alpha(0f)
