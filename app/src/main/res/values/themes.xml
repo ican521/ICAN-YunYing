@@ -14,14 +14,14 @@
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="r">shortEdges</item>
     </style>
 
-    <!-- 启动页主题（照搬 fongmi Theme.Splash）：点开 App 看到的是自己画的启动页
-         ——品牌底色 + 应用 logo，而不是系统的纯黑/纯白空遮罩。
-         底色跟窗口底色同源（深色黑/浅色白），logo 用位图 splash_logo.png。 -->
+    <!-- 启动页主题：系统开屏只留品牌底色，图标设为透明。
+         系统（HyperOS 尤其）会无视 windowSplashScreenAnimatedIcon、直接把应用图标铺成方块，
+         所以图标这件事交给 Compose 自绘（ui/SplashOverlay.kt），那里能保证是正圆、也能自己控淡出。 -->
     <style name="Theme.TvPlay.Splash" parent="Theme.SplashScreen">
         <item name="postSplashScreenTheme">@style/Theme.TvPlay</item>
         <item name="windowSplashScreenBackground">@color/window_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
-        <item name="windowSplashScreenAnimationDuration">300</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_transparent</item>
+        <item name="windowSplashScreenAnimationDuration">0</item>
     </style>
 
 </resources>

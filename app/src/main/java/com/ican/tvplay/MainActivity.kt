@@ -90,7 +90,10 @@ class MainActivity : ComponentActivity() {
         }
         handleOpenPlayerIntent(intent)
         setContent {
-            AppRoot()
+            // 系统开屏只留品牌底色（图标设透明），圆形 logo + 淡出由 SplashOverlay 自绘
+            com.ican.tvplay.ui.SplashHost {
+                AppRoot()
+            }
         }
     }
 
