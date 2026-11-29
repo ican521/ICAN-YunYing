@@ -47,11 +47,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 启动页（照搬 fongmi）：必须在 super.onCreate 之前 install。
-        // 承载体是系统 splash（品牌底色 + 应用 logo，见 Theme.TvPlay.Splash），
-        // 首帧画出后由 Java 侧监听器自己淡出，所以点开 App 看到的是「自己画的启动页」，
-        // 而不是一层纯黑/纯白遮罩。
-        SplashInstaller.install(this)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // 擦掉小窗重开是热恢复（onRestart，无 onCreate）：搜索框仍持有 Compose 焦点，

@@ -111,7 +111,6 @@ android {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
 
@@ -186,3 +185,4 @@ dependencies {
     // 关联 baselineprofile 模块：让 :app:generateBaselineProfile 找到生成用例
     baselineProfile(project(":baselineprofile"))
 }
+

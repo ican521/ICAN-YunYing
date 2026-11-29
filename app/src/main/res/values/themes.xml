@@ -13,16 +13,7 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="r">shortEdges</item>
     </style>
-
-    <!-- 启动页主题：品牌底色 + 圆角矩形图标（与应用图标同一张图，保证桌面/开屏形状一致）。
-         停留 500ms 后由 SplashInstaller 淡出 500ms 揭开首页。 -->
-    <style name="Theme.TvPlay.Splash" parent="Theme.SplashScreen">
-        <item name="postSplashScreenTheme">@style/Theme.TvPlay</item>
-        <item name="windowSplashScreenBackground">@color/window_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_roundphoto</item>
-        <item name="windowSplashScreenAnimationDuration">500</item>
-    </style>
-
 </resources>
+
 
 

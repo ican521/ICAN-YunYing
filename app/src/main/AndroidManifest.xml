@@ -52,7 +52,7 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.TvPlay.Splash"
+            android:theme="@style/Theme.TvPlay"
             android:windowSoftInputMode="adjustResize">
 
             <!-- 手机 / 平板入口 -->
@@ -87,4 +87,5 @@
     </application>
 
 </manifest>
+
 
