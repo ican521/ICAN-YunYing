@@ -716,29 +716,28 @@ fun PlayerScreen(
     ): Video? = Players.detailOnce(siteKey, id) {
         // 详情优先：用户点开详情即取消后台追番检测，让出网络与 IO（冷启动首次提速）
         container.videoRepository.yieldForDetail()
-        // 24h 详情磁盘缓存：同片再进直接命中，跳过 detailContent 多跳网络
-        container.videoRepository.readDetailDiskCache(siteKey, id)
-            ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val item = runCatching {
-                    if (site.isSpider()) {
-                        val spider = container.spiderManager.getSpider(site, jarSpec)
-                            ?: return@withContext null
-                        com.ican.tvplay.data.remote.VodParse.parseVodListJson(
-                            container.spiderManager.detailContent(spider, listOf(id)),
-                        ).firstOrNull()
-                    } else {
-                        com.ican.tvplay.data.remote.VodApiClient().detail(site, id)
-                    }
-                }.getOrNull() ?: return@withContext null
-                with(com.ican.tvplay.data.remote.VodParse) { item.toVideo(withEpisodes = true) }
-                    // 站源名回填（与 getVideo 同款）：否则详情页只能拿线路名兜底，爱刷会显示成「刷刷刷」
-                    .copy(
-                        sourceName = com.ican.tvplay.ui.components.siteShortName(
-                            site.name, siteKey,
-                        ),
-                    )
-                    .also { container.videoRepository.writeDetailDiskCache(siteKey, id, it) }
-            }
+        // 对齐 fongmi：不读详情缓存，每次现拉 detailContent。
+        // 网盘类站源的播放地址是带时效的分享凭证，缓存久了只会拿到「获取到无效链接」
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val item = runCatching {
+                if (site.isSpider()) {
+                    val spider = container.spiderManager.getSpider(site, jarSpec)
+                        ?: return@withContext null
+                    com.ican.tvplay.data.remote.VodParse.parseVodListJson(
+                        container.spiderManager.detailContent(spider, listOf(id)),
+                    ).firstOrNull()
+                } else {
+                    com.ican.tvplay.data.remote.VodApiClient().detail(site, id)
+                }
+            }.getOrNull() ?: return@withContext null
+            with(com.ican.tvplay.data.remote.VodParse) { item.toVideo(withEpisodes = true) }
+                // 站源名回填（与 getVideo 同款）：否则详情页只能拿线路名兜底，爱刷会显示成「刷刷刷」
+                .copy(
+                    sourceName = com.ican.tvplay.ui.components.siteShortName(
+                        site.name, siteKey,
+                    ),
+                )
+        }
     }
 
     // 加载视频信息 + 历史进度
@@ -2344,6 +2343,7 @@ private fun PortraitPlayLayout(
             // 缩放动画期间不画覆盖层（转圈跟着放大缩小会很怪）
             showLoading = !zooming && !playerState.ready && playerState.error == null,
             blockedMessage = blockedMessage,
+            errorMessage = if (zooming) null else playerState.error,
             controlsVisible = controlsVisible && !zooming,
             locked = locked,
             onToggleControls = onToggleControls,
@@ -2758,6 +2758,8 @@ private fun PreviewPlayerArea(
     showLoading: Boolean = false,
     /** 非空时代表当前源是磁力/BT 地址（播不了），在预览区画提示文案 */
     blockedMessage: String? = null,
+    /** 解析或播放失败时的提示文案（对齐 fongmi showError，压在预览区中央） */
+    errorMessage: String? = null,
     controlsVisible: Boolean,
     locked: Boolean,
     onToggleControls: () -> Unit,
@@ -2870,6 +2872,24 @@ private fun PreviewPlayerArea(
                         )
                     }
                 }
+            }
+        }
+
+        // 解析/播放失败提示（对齐 fongmi VideoActivity.showError：错误文案直接压在播放区上，
+        // 不再只剩一片黑；小窗也能看到为什么没画面）
+        errorMessage?.let { msg ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.9f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             }
         }
 

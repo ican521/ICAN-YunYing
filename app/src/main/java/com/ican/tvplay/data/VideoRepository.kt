@@ -45,9 +45,6 @@ import kotlinx.serialization.json.jsonPrimitive
 
 private const val REPO_TAG = "VodApi"
 
-/** 详情磁盘缓存有效期：24h 内同片再进直接命中（fongmi 式详情缓存，首次仍需网络） */
-private const val DETAIL_DISK_TTL_MS = 24L * 60 * 60 * 1000
-
 /**
  * 首页「推荐」虚拟分类 id（对标 OK猫 的 my0「主页」）：
  * 卡片来自 homeContent 自带 list，不额外发 categoryContent，
@@ -115,9 +112,6 @@ class VideoRepository(
     /** 首屏分类视频缓存（key = siteKey|catId）：
      *  分类按需加载，加载成功后进内存 + 防抖落盘，回切同一分类 / 下次冷启动直接命中 */
     private val homeCache = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
-
-    /** 详情缓存（videoId → Video）：重复进详情页秒开，reload 时清空 */
-    private val detailCache = java.util.concurrent.ConcurrentHashMap<String, Video>()
 
     /** 首页磁盘缓存：进程被杀后冷启动秒出上次数据（内存缓存随进程丢失，磁盘不丢） */
     private val diskCacheFile: java.io.File by lazy {
@@ -227,7 +221,6 @@ class VideoRepository(
     suspend fun reload() {
         loadMutex.withLock {
             homeCache.clear()
-            detailCache.clear()
             diskCacheFile.delete()
             configFile.delete()
             refreshFromNetwork(preserveState = false)
@@ -516,7 +509,6 @@ class VideoRepository(
         loadMutex.withLock {
             if (!isLatestSiteLoad(gen)) return false
             homeCache.clear()
-            detailCache.clear()
             diskCacheFile.delete()
             configFile.delete()
         }
@@ -677,17 +669,17 @@ class VideoRepository(
         return list
     }
 
-    /** 详情：补全选集 / 播放地址等（内存 + 24h 磁盘缓存，重复进详情秒开） */
+    /**
+     * 详情：补全选集 / 播放地址等。
+     * 对齐 fongmi：不缓存详情，每次进详情都现拉 detailContent。
+     * 网盘类 spider 的播放地址是带时效的分享凭证（sToken / share_fid_token），
+     * 缓存超过几分钟就会变成「获取到无效链接」，只能现场换新 token。
+     */
     suspend fun getVideo(videoId: String): Video? {
-        detailCache[videoId]?.let { return it }
         // 详情优先：取消追番更新检测，让出网络与 IO（冷启动首次提速）
         yieldForDetail()
         ensureLoaded()
         val loaded = _currentSite.value ?: return null
-        readDetailDiskCache(loaded.site.key, videoId)?.let {
-            detailCache[videoId] = it
-            return it
-        }
         val item = fetchDetail(loaded, videoId) ?: return null
         val catName = item.typeName.ifBlank { "未知" }
         return item.toVideo(VideoCategory(id = "", name = catName), withEpisodes = true)
@@ -697,10 +689,6 @@ class VideoRepository(
                     loaded.site.name, loaded.site.key,
                 ),
             )
-            .also {
-                detailCache[videoId] = it
-                writeDetailDiskCache(loaded.site.key, videoId, it)
-            }
     }
 
     /**
@@ -714,39 +702,6 @@ class VideoRepository(
         val site = config.sites.firstOrNull { it.key == sourceKey } ?: return null
         val jarSpec = if (site.isSpider()) site.jar.ifBlank { config.spider } else ""
         return site to jarSpec
-    }
-
-    // ---- 详情磁盘缓存：key=siteKey|videoId（MD5 文件名），mtime 超 24h 自动失效 ----
-
-    private val detailDiskDir by lazy {
-        java.io.File(appContext.applicationContext.filesDir, "detail_cache").apply { mkdirs() }
-    }
-
-    fun readDetailDiskCache(siteKey: String, videoId: String): Video? {
-        val file = detailDiskFile(siteKey, videoId)
-        if (!file.exists()) return null
-        if (System.currentTimeMillis() - file.lastModified() > DETAIL_DISK_TTL_MS) {
-            file.delete()
-            return null
-        }
-        return runCatching {
-            rawJson.decodeFromString(Video.serializer(), file.readText())
-        }.getOrNull()
-    }
-
-    fun writeDetailDiskCache(siteKey: String, videoId: String, video: Video) {
-        runCatching {
-            detailDiskFile(siteKey, videoId).writeText(
-                rawJson.encodeToString(Video.serializer(), video),
-            )
-        }
-    }
-
-    private fun detailDiskFile(siteKey: String, videoId: String): java.io.File {
-        val digest = java.security.MessageDigest.getInstance("MD5")
-            .digest("$siteKey|$videoId".toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return java.io.File(detailDiskDir, "$digest.json")
     }
 
     suspend fun search(query: String): List<Video> {
