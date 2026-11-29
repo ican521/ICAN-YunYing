@@ -22,6 +22,8 @@
         <item name="windowSplashScreenBackground">@color/window_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_transparent</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
+        <!-- 开屏窗口自己画「底色 + 圆形 logo」：系统撤窗口前一直可见 -->
+        <item name="android:windowBackground">@drawable/splash_window_bg</item>
     </style>
 
 </resources>

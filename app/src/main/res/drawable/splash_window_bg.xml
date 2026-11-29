@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 系统开屏窗口的背景：品牌底色 + 居中圆形 logo。
+     HyperOS 会无视 windowSplashScreenAnimatedIcon（或者只画一张方块应用图标），
+     但开屏窗口一定用 windowBackground 铺底，所以把 logo 画在这里，
+     App 一点开的那一帧就能看到图标，观感与 fongmi 一致。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/window_background" />
+    <item
+        android:width="128dp"
+        android:height="128dp"
+        android:gravity="center">
+        <bitmap
+            android:gravity="fill"
+            android:src="@drawable/splash_logo" />
+    </item>
+</layer-list>
