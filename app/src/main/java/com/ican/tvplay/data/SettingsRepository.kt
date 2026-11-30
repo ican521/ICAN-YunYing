@@ -48,7 +48,9 @@ const val SUBTITLE_MAX_SHADOW = 8f
  */
 class SettingsRepository(context: Context) {
 
-    private val prefs = context.applicationContext
+    private val appContext = context.applicationContext
+
+    private val prefs = appContext
         .getSharedPreferences("tvplay_settings", Context.MODE_PRIVATE)
 
     private val _themeMode = MutableStateFlow(
@@ -162,6 +164,8 @@ class SettingsRepository(context: Context) {
     fun setConfigUrl(url: String) {
         prefs.edit().putString(KEY_CONFIG_URL, url).apply()
         _configUrl.value = url
+        // 换配置时同步给 jar 会读取的宿主库（Config 表），保持与峰米一致
+        HostDbCompat.syncAsync(appContext, url)
     }
 
     /** 用户手动选择的站点 key；空表示按默认策略自动选择 */

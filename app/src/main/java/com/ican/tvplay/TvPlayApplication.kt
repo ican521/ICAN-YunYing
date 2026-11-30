@@ -41,6 +41,12 @@ class TvPlayApplication : Application(), SingletonImageLoader.Factory {
         container = AppContainer(this)
         // 屏蔽 spider jar 弹出的弹幕类杂音 Toast（如「弹幕加载失败」），只过滤不显示，不影响视频加载
         com.ican.tvplay.util.ToastBlocker.install()
+        // 把当前配置地址同步进 jar 会读取的宿主库（databases/tv 的 Config 表），
+        // 否则橘猫类 jar 读不到配置，会走「提示网盘扫码登录」的兜底分支
+        com.ican.tvplay.data.HostDbCompat.syncAsync(
+            this,
+            container.settingsRepository.configUrl.value,
+        )
         android.util.Log.d("Startup", "app onCreate end")
 
         // 启动本地代理服务器（fongmi 同款）：spider jar 返回 127.0.0.1/proxy 地址时由本机中转拉流
