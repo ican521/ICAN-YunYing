@@ -2,6 +2,7 @@ package com.ican.tvplay.data.remote
 
 import android.content.Context
 import android.util.Log
+import com.ican.tvplay.player.JarDialogQuieter
 import dalvik.system.DexClassLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -315,14 +316,20 @@ class SpiderManager(private val appContext: Context) {
             try {
                 withTimeout(PLAYER_CONTENT_TIMEOUT_MS) {
                     lockOf(spider).withLock {
-                        // runInterruptible：协程被取消/超时时打断阻塞在 jar 里的线程
-                        runInterruptible(Dispatchers.IO) {
-                            spider.javaClass.getMethod(
-                                "playerContent",
-                                String::class.java,
-                                String::class.java,
-                                List::class.java,
-                            ).invoke(spider, flag, id, vipFlags) as? String ?: ""
+                        // 解析期间把 jar 的投机弹窗按住（播放页装了 JarDialogQuieter.install）
+                        JarDialogQuieter.arm()
+                        try {
+                            // runInterruptible：协程被取消/超时时打断阻塞在 jar 里的线程
+                            runInterruptible(Dispatchers.IO) {
+                                spider.javaClass.getMethod(
+                                    "playerContent",
+                                    String::class.java,
+                                    String::class.java,
+                                    List::class.java,
+                                ).invoke(spider, flag, id, vipFlags) as? String ?: ""
+                            }
+                        } finally {
+                            JarDialogQuieter.disarm()
                         }
                     }
                 }
