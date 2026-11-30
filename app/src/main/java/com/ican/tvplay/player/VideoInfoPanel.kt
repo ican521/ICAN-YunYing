@@ -86,7 +86,7 @@ fun VideoInfoPanel(
         modifier = modifier
             .clip(SquircleShape(Spacing.corner))
             .background(Color(0xCC000000))
-            .padding(Spacing.cardInnerPadding),
+            .padding(horizontal = Spacing.cardInnerPadding, vertical = Spacing.infoPanelPaddingV),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(

@@ -309,6 +309,13 @@ object Spacing {
 
     /** 分段按钮（SegmentedTabs）等宽模式下的段内左右内衬 8dp */
     val segmentedTabPadding = 8.dp
+
+    /**
+     * 播放页「视频信息」浮层的上下内衬 12dp。
+     * 左右走 cardInnerPadding(16dp)；上下取 12dp 是为了补掉文字行盒自带的
+     * 首行/末行空隙（约 2–3dp），让四边的视觉留白接近等宽。
+     */
+    val infoPanelPaddingV = 12.dp
 }
 
 /**
