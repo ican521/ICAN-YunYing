@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ican.tvplay.ui.theme.SegmentedTabsFadeMs
 import com.ican.tvplay.ui.theme.SegmentedTabsOutlineAlpha
+import com.ican.tvplay.ui.theme.Spacing
 import com.ican.tvplay.ui.theme.chipTintedFill
 import com.ican.tvplay.ui.theme.chipTintedText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -99,7 +100,7 @@ fun SegmentedTabs(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) { onSelect(index) }
-                    .padding(horizontal = if (fillWidth) 8.dp else horizontalPadding),
+                    .padding(horizontal = if (fillWidth) Spacing.segmentedTabPadding else horizontalPadding),
             ) {
                 Text(
                     text = label,

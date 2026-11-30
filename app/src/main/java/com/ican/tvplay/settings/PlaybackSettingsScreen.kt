@@ -186,7 +186,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                 }
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(Spacing.cardInnerPadding)) {
                             Text(
                                 text = "TextureView：画面作为普通 View 参与合成，横屏小窗↔全屏缩放跟手、支持圆角，" +
                                     "但 10bit/PQ 在应用内转成 SDR，HDR 片源看不到真 HDR。",
@@ -198,14 +198,14 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                                 text = "SurfaceView：画面交给系统合成器独立出层，HDR10/HLG 片源的 10bit/PQ 才有机会直通到屏幕；" +
                                     "代价是缩放动画可能滞后一帧、播完的静帧替身也不再抓取。" +
                                     "圆角照样能裁——预览小窗靠离屏合成实现，实测裁剪不影响出画。",
-                                modifier = Modifier.padding(top = 8.dp),
+                                modifier = Modifier.padding(top = Spacing.settingSummaryTopGap),
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                             Text(
                                 text = "AAC 优先：只影响多音轨片源选哪条（EXO 内核），关掉后按片源默认顺序选，遇到的 AC3/EAC3 可能无声。",
-                                modifier = Modifier.padding(top = 8.dp),
+                                modifier = Modifier.padding(top = Spacing.settingSummaryTopGap),
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -213,7 +213,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                             Text(
                                 text = "隧道模式：画面与声音走同一条 tunneled 通路，亮度/HDR 更贴硬件能力；" +
                                     "代价是画质/音质的后处理（锐化、均衡器等）全部失效，且只有 SurfaceView + EXO 才生效。",
-                                modifier = Modifier.padding(top = 8.dp),
+                                modifier = Modifier.padding(top = Spacing.settingSummaryTopGap),
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -221,7 +221,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                             Text(
                                 text = "后台播放：关闭时退出播放页就停；选画中画后全屏播放切到后台会自动缩成小窗继续播，" +
                                     "通知栏同时出现播放控制（Android 13+ 需要通知权限）。",
-                                modifier = Modifier.padding(top = 8.dp),
+                                modifier = Modifier.padding(top = Spacing.settingSummaryTopGap),
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

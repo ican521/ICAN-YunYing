@@ -232,6 +232,9 @@ object Spacing {
     /** 悬浮胶囊导航距屏幕底部的距离（系统导航栏更高时以导航栏高度为准，取二者较大值） */
     val bottomBarBottom = 16.dp
 
+    /** 悬浮胶囊导航距屏幕左右边缘的距离（底栏比内容区窄，两侧各留 28dp） */
+    val bottomBarHorizontalInset = 28.dp
+
     /** 悬浮胶囊导航容器高度（含内部 4dp 内边距） */
     val bottomBarHeight = 64.dp
 
@@ -285,6 +288,33 @@ object Spacing {
 
     /** 偏好项标题右侧预留 96dp：给右侧选项文字留出空间，避免长标题与选项重叠 */
     val preferenceRowTrailingReserve = 96.dp
+
+    /** 设置类卡片（Card 内只有一列开关/说明）的内容四边内衬 16dp */
+    val cardInnerPadding = 16.dp
+
+    /** 设置项标题与其下方说明文字之间：8dp（说明段落折行时行间仍走正常行高） */
+    val settingSummaryTopGap = 8.dp
+
+    /** 单行横卡（首页「继续观看」类 64dp 列表行）文字区左右内衬 12dp */
+    val listRowPaddingH = 12.dp
+
+    /** 单行横卡内「标题 ↔ 副标题（评分/集数）」的上间距 2dp（文字已 Trim，布局值即视觉值） */
+    val listRowSubtitleTopGap = 2.dp
+
+    /** 设置项右侧小色点（主题色预览圆点）与箭头之间的间距 6dp */
+    val colorDotEndGap = 6.dp
+
+    /** 局域网设备列表的空态/加载态占位区上下内衬 24dp */
+    val deviceListEmptyPaddingV = 24.dp
+
+    /** 分段按钮（SegmentedTabs）等宽模式下的段内左右内衬 8dp */
+    val segmentedTabPadding = 8.dp
+
+    /** 播放页「视频信息」浮层的左右内衬 12dp（圆角 16dp 后与四角留出余量，避免文字贴角） */
+    val infoPanelPaddingH = 12.dp
+
+    /** 播放页「视频信息」浮层的上下内衬 10dp */
+    val infoPanelPaddingV = 10.dp
 }
 
 /**

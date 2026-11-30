@@ -339,7 +339,11 @@ fun AppRoot() {
                         .pointerInput(Unit) {
                             detectTapGestures { }
                         }
-                        .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
+                        .padding(
+                            start = Spacing.bottomBarHorizontalInset,
+                            end = Spacing.bottomBarHorizontalInset,
+                            bottom = bottomPadding,
+                        ),
                     selectedIndex = mainPagerState.selectedPage,
                     onSelected = { index ->
                         // 底栏切换分页时使用系统触感反馈（不自行定制震动，仅在真正切页时触发一次）

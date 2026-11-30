@@ -221,7 +221,7 @@ fun SettingsScreen(
                 endActions = {
                     Box(
                         modifier = Modifier
-                            .padding(end = 6.dp)
+                            .padding(end = Spacing.colorDotEndGap)
                             .size(14.dp)
                             .background(
                                 if (themeColor == 0) MiuixTheme.colorScheme.primary else Color(themeColor),
@@ -607,7 +607,7 @@ private fun FavoriteSyncDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 24.dp),
+                            .padding(vertical = Spacing.deviceListEmptyPaddingV),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -629,7 +629,7 @@ private fun FavoriteSyncDialog(
                         "未发现设备，请确保其他设备已打开本应用",
                         style = MaterialTheme.typography.bodySmall,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(vertical = 24.dp),
+                        modifier = Modifier.padding(vertical = Spacing.deviceListEmptyPaddingV),
                     )
                 }
                 else -> {

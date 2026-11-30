@@ -349,7 +349,7 @@ private fun SiteSourceChip(
             )
             .background(bg, shape)
             .height(Spacing.chipHeight)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = Spacing.chipPaddingH),
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -1316,7 +1316,7 @@ private fun HomeTopBar(
                 .tvCardEffect(onClick = onSearchClick, shape = CircleShape, focusedScale = 1.1f, glow = false)
                 .clip(CircleShape)
                 .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-                .padding(start = 16.dp),
+                .padding(start = Spacing.chipPaddingH),
         ) {
             Icon(
                 // 与搜索页搜索栏（miuix 官方 Search 图标）保持一致：图标、颜色、尺寸完全对齐
@@ -1585,7 +1585,7 @@ private fun DriveRowItem(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = Spacing.listRowPaddingH),
         ) {
             Icon(
                 imageVector = if (video.isFolder) AppIcons.Folder else AppIcons.Movie,
@@ -1610,7 +1610,7 @@ private fun DriveRowItem(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(top = Spacing.listRowSubtitleTopGap),
                     )
                 }
             }
