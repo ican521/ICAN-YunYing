@@ -89,11 +89,7 @@ object JarDialogQuieter {
             if (parent != null || !isArmed()) return null
             val created = base?.onCreateView(parent, name, context, attrs)
                 ?: createPlatformView(name, context, attrs)
-                ?: run {
-                    log("miss tag=$name（构造失败，交回系统）")
-                    return null
-                }
-            log("catch tag=$name -> ${created.javaClass.name}")
+                ?: return null
             created.addOnAttachStateChangeListener(Holder(activity))
             return created
         }
@@ -126,30 +122,17 @@ object JarDialogQuieter {
             val root = v.rootView ?: return
             // 播放页自己的 decorView 不动，只处理「另一个窗口」——也就是弹窗
             val activityDecor = runCatching { activity.window?.decorView }.getOrNull()
-            if (root === activityDecor) {
-                log("attach 是播放页自身窗口，跳过")
-                return
-            }
-            if (root.layoutParams !is WindowManager.LayoutParams) {
-                log("attach root=${root.javaClass.name} 非 WindowManager.LayoutParams，跳过")
-                return
-            }
+            if (root === activityDecor) return
+            if (root.layoutParams !is WindowManager.LayoutParams) return
             if (root.alpha == 0f) return
 
-            log("hold root=${root.javaClass.name}")
             root.alpha = 0f
             root.postDelayed({
                 if (!root.isAttachedToWindow || root.alpha != 0f) return@postDelayed
-                log("release")
                 root.animate().alpha(1f).setDuration(FADE_MS).start()
             }, HOLD_MS)
         }
 
         override fun onViewDetachedFromWindow(v: View) = Unit
     }
-}
-
-/** 仅 debug 包输出，定位 Factory2 是否抓到弹窗根容器（正式包静默） */
-private fun log(msg: String) {
-    if (com.ican.tvplay.BuildConfig.DEBUG) android.util.Log.d("ICAN_QUIET", msg)
 }
