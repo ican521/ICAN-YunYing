@@ -52,6 +52,17 @@ object HostDbCompat {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * 同步写入（启动时用）：必须在 jar 第一次读库之前完成，
+     * 否则 jar 会在自己进程里缓存「读不到配置」的结论，之后每次进播放页都走扫码兜底分支。
+     * 一次性的几毫秒开销，只在 onCreate 调用。
+     */
+    fun syncNow(context: Context, configUrl: String) {
+        if (configUrl.isBlank()) return
+        runCatching { sync(context.applicationContext ?: context, configUrl) }
+            .onFailure { Log.w(TAG, "syncNow fail: $configUrl", it) }
+    }
+
     /** 异步同步当前配置地址到宿主库，配置为空时跳过 */
     fun syncAsync(context: Context, configUrl: String) {
         if (configUrl.isBlank()) return

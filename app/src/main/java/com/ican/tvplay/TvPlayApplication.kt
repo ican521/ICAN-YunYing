@@ -42,8 +42,8 @@ class TvPlayApplication : Application(), SingletonImageLoader.Factory {
         // 屏蔽 spider jar 弹出的弹幕类杂音 Toast（如「弹幕加载失败」），只过滤不显示，不影响视频加载
         com.ican.tvplay.util.ToastBlocker.install()
         // 把当前配置地址同步进 jar 会读取的宿主库（databases/tv 的 Config 表），
-        // 否则橘猫类 jar 读不到配置，会走「提示网盘扫码登录」的兜底分支
-        com.ican.tvplay.data.HostDbCompat.syncAsync(
+        // 这里必须同步写：jar 若在表就绪前读过一次，会在自己进程里缓存「无配置」的结论
+        com.ican.tvplay.data.HostDbCompat.syncNow(
             this,
             container.settingsRepository.configUrl.value,
         )
