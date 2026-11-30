@@ -4031,6 +4031,11 @@ private fun FullscreenPlayLayout(
                     // 若只靠后续事件的 consumed 检查，手指静止长按时 gestureBlocked 永远不会置位，
                     // 底部功能栏按钮/空白区的长按就会穿透触发二倍速快进
                     var gestureBlocked = down.isConsumed
+                    // 顶部/底部禁区：这两段里的滑动一律不响应（横滑 seek、纵滑亮度音量都属于「滑动」），
+                    // 只有中间带才吃手势；控制层收起时同样生效（判定只看按下点位置，与控件显隐无关）
+                    val topLimit = gestureH * GESTURE_TOP_EXCLUDE_FRACTION
+                    val bottomLimit = gestureH * (1f - GESTURE_BOTTOM_EXCLUDE_FRACTION)
+                    val inGestureBand = gestureH > 0 && downY in topLimit..bottomLimit
                     // 手指最后已知位置（长按位移判定用）：手指静止时不产生触摸事件，
                     // 裸 await 会让长按判定饿死——必须靠下方超时等待到点主动判定
                     var lastX = downX
@@ -4077,10 +4082,16 @@ private fun FullscreenPlayLayout(
 
                         if (isLong) continue // 长按快进期间忽略移动
                         // 方向判定（fongmi checkFunc：累计位移 ≥20dp，横向优先）
+                        // 顶部/底部禁区（axis=3）：位移照样算「已移动」，但不做任何调节，
+                        // 也不在抬起时落成单击/双击，避免禁区里滑一下就把控制层收起
                         if (axis == 0) {
                             val adx = abs(change.position.x - downX)
                             val ady = abs(change.position.y - downY)
-                            if (hypot(adx, ady) >= 20.dp.toPx()) axis = if (adx >= ady) 1 else 2
+                            if (hypot(adx, ady) >= 20.dp.toPx()) axis = when {
+                                !inGestureBand -> 3
+                                adx >= ady -> 1
+                                else -> 2
+                            }
                         }
                         // 横向拖动快进/快退（fongmi onScroll：time = deltaX * 50ms，实时预览不真 seek）
                         if (axis == 1) {
@@ -4536,6 +4547,71 @@ private fun FullscreenPlayLayout(
             onDismiss = { showText = false },
             forceDark = true,
         )
+
+        // ===== 临时调试：上下禁区范围参考线（仅 debug 包，确认高度后把 SHOW_GESTURE_BAND_GUIDE 改 false）=====
+        // 顶部红带 = 上禁区（含返回/投屏控制栏），底部红带 = 下禁区（含进度条/动作栏），
+        // 中间无底色 = 手势可用区；两条红线就是禁区边界，控制层收起后照样显示
+        if (com.ican.tvplay.BuildConfig.DEBUG && SHOW_GESTURE_BAND_GUIDE && gestureH > 0) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                // 上禁区底色
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(GESTURE_TOP_EXCLUDE_FRACTION)
+                        .background(Color(0x33FF1744)),
+                )
+                // 下禁区底色
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(GESTURE_BOTTOM_EXCLUDE_FRACTION)
+                        .background(Color(0x33FF1744)),
+                )
+                // 上分界线
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .offset {
+                            IntOffset(0, (gestureH * GESTURE_TOP_EXCLUDE_FRACTION).roundToInt())
+                        }
+                        .background(Color(0xFFFF1744)),
+                )
+                // 下分界线
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .offset {
+                            IntOffset(
+                                0,
+                                (gestureH * (1f - GESTURE_BOTTOM_EXCLUDE_FRACTION)).roundToInt(),
+                            )
+                        }
+                        .background(Color(0xFFFF1744)),
+                )
+                // 文字标注（比例 + 当前实际像素高度，方便直接换算成 dp）
+                val density = LocalDensity.current
+                val topPx = (gestureH * GESTURE_TOP_EXCLUDE_FRACTION).roundToInt()
+                val bottomPx = (gestureH * (1f - GESTURE_BOTTOM_EXCLUDE_FRACTION)).roundToInt()
+                val topDp = with(density) { topPx.toDp() }
+                val bottomDp = with(density) { (gestureH - bottomPx).toDp() }
+                Text(
+                    text = "上禁区 ${(GESTURE_TOP_EXCLUDE_FRACTION * 100).toInt()}%  ${topDp.value.toInt()}dp",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = Color(0xFFFF8A80),
+                    modifier = Modifier.offset { IntOffset(8, topPx + 4) },
+                )
+                Text(
+                    text = "下禁区 ${(GESTURE_BOTTOM_EXCLUDE_FRACTION * 100).toInt()}%  ${bottomDp.value.toInt()}dp",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = Color(0xFFFF8A80),
+                    modifier = Modifier.offset { IntOffset(8, bottomPx - 18) },
+                )
+            }
+        }
     }
 }
 
@@ -4544,6 +4620,12 @@ private enum class AdjustType { BRIGHTNESS, VOLUME }
 
 /** 全屏顶部预留高度（屏幕高比例）：顶部区域纵向滑动让位给系统下拉状态栏，避免下滑呼出状态栏时误触亮度/音量 */
 private const val GESTURE_TOP_EXCLUDE_FRACTION = 0.15f
+
+/** 全屏底部预留高度（屏幕高比例）：底部是进度条/动作栏所在，横滑 seek 在这里容易和控件抢手势，一并屏蔽 */
+private const val GESTURE_BOTTOM_EXCLUDE_FRACTION = 0.15f
+
+/** 临时调试开关：debug 包在全屏画出上下禁区分界线与底色，方便现场确认高度，确认完改回 false */
+private const val SHOW_GESTURE_BAND_GUIDE = true
 
 /** 读取 Activity 窗口当前亮度（0.0~1.0）：窗口 screenBrightness 为 -1（跟随系统）时换算系统亮度值 */
 private fun currentWindowBrightness(activity: Activity?): Float {
