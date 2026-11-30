@@ -7,8 +7,6 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Point
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.media.AudioManager
 import android.os.SystemClock
 import android.provider.OpenableColumns
@@ -123,8 +121,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
@@ -988,13 +984,6 @@ fun PlayerScreen(
         ).joinToString("|")
         if (parseKey == activeParseKey) return@LaunchedEffect
         activeParseKey = parseKey
-        // 对齐峰米（fongmi）的解析时序：峰米播放页是轻量 View 布局，首帧先落屏，
-        // jar 的「弹出网盘选择框 → 立刻关掉」两次回调都跑在空闲主线程的同一帧里，
-        // 窗口还没拿到 surface 就被移除，所以看不见；我们这里是 Compose 首帧 +
-        // MPV surface 初始化，解析请求和首帧合成撞在一起，弹窗反而被排进下一个
-        // vsync 画了出来（真机实测：窗口存活 30~190ms 且拿到 surface）。
-        // 这里先等首帧落屏、主线程队列排空，再发解析请求。
-        awaitFirstFrameSettled()
         val pos = pendingPosition
         pendingPosition = 0L
 
@@ -6244,21 +6233,4 @@ private fun cropToContent(
     if (cw >= src.width && ch >= src.height) return src
     return runCatching { android.graphics.Bitmap.createBitmap(src, left, top, cw, ch) }
         .getOrDefault(src)
-}
-
-/**
- * 等播放页首帧真正落屏、且主线程消息队列排空后再继续，用于对齐峰米（fongmi）的解析时序。
- *
- * 峰米的播放页是轻量 View 布局，窗口先把首帧画完，网盘类 jar 在解析时「弹出选择框 →
- * 立刻关掉」的两次回调都落在空闲主线程的同一帧里，窗口来不及拿到 surface 就被移除，
- * 所以用户看不到。我们这里是 Compose 首帧 + MPV surface 初始化，解析请求和首帧合成
- * 撞在一起，弹窗被排进下一个 vsync 反而真的画了出来（真机实测：窗口存活 30~190ms
- * 且走完 READY_TO_SHOW → showSurfaceRobustly）。
- */
-private suspend fun awaitFirstFrameSettled() {
-    withFrameMillis { }
-    withFrameMillis { }
-    suspendCancellableCoroutine<Unit> { cont ->
-        Handler(Looper.getMainLooper()).post { if (cont.isActive) cont.resume(Unit) }
-    }
 }
