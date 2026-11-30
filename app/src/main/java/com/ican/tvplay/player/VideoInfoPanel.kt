@@ -86,7 +86,14 @@ fun VideoInfoPanel(
         modifier = modifier
             .clip(SquircleShape(Spacing.corner))
             .background(Color(0xCC000000))
-            .padding(horizontal = Spacing.cardInnerPadding, vertical = Spacing.infoPanelPaddingV),
+            .padding(
+                start = Spacing.cardInnerPadding,
+                end = Spacing.cardInnerPadding,
+                // 顶边有文字行盒自带的上空隙补偿，只需 12dp；底边末行字形贴着基线、
+                // 行盒下空隙几乎不可见，必须实打实给 16dp，否则下边缘会显得紧。
+                top = Spacing.infoPanelPaddingV,
+                bottom = Spacing.cardInnerPadding,
+            ),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(
