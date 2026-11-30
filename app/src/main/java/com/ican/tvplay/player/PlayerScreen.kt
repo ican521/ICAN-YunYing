@@ -4625,7 +4625,7 @@ private const val GESTURE_TOP_EXCLUDE_FRACTION = 0.15f
 private const val GESTURE_BOTTOM_EXCLUDE_FRACTION = 0.15f
 
 /** 临时调试开关：debug 包在全屏画出上下禁区分界线与底色，方便现场确认高度，确认完改回 false */
-private const val SHOW_GESTURE_BAND_GUIDE = true
+private const val SHOW_GESTURE_BAND_GUIDE = false
 
 /** 读取 Activity 窗口当前亮度（0.0~1.0）：窗口 screenBrightness 为 -1（跟随系统）时换算系统亮度值 */
 private fun currentWindowBrightness(activity: Activity?): Float {
