@@ -265,7 +265,7 @@ fun UpdatePopupDialog(
         onDismiss = onDismiss,
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = Spacing.updatePopupMaxHeight),
             // 卡片之间的间距统一 16dp；首条贴标题、末条贴按钮，不额外叠加
             verticalArrangement = Arrangement.spacedBy(Spacing.dialogItemPadding),
         ) {
@@ -320,15 +320,15 @@ private fun UpdateSectionCard(
             )
         }
         // 卡片底部留白，与顶部 16dp 内边距在视觉上平衡
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.updateCardBottomGap))
     }
 }
 
 @Composable
 private fun SectionTitle(text: String, count: Int, modifier: Modifier = Modifier) {
     Row(
-        // 本页板块标题底部间距固定 8dp（仅本页，不改全局 Spacing.titleContentGap）
-        modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
+        // 本页板块标题底部间距固定 [Spacing.updateSectionTitleBottomGap]（仅本页，不改全局 Spacing.titleContentGap）
+        modifier = modifier.fillMaxWidth().padding(bottom = Spacing.updateSectionTitleBottomGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -368,14 +368,14 @@ private fun UpdateRow(
             .padding(
                 start = Spacing.dialogItemPadding,
                 end = Spacing.dialogItemPadding,
-                top = 8.dp,
-                bottom = 8.dp,
+                top = Spacing.updateRowPaddingV,
+                bottom = Spacing.updateRowPaddingV,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(width = 56.dp, height = 76.dp)
+                .size(width = Spacing.updateRowCoverWidth, height = Spacing.updateRowCoverHeight)
                 .clip(SquircleShape(Spacing.updateCardCorner)),
         ) {
             PosterImage(
@@ -390,7 +390,7 @@ private fun UpdateRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .height(76.dp),
+                .height(Spacing.updateRowCoverHeight),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
@@ -465,7 +465,7 @@ private fun PopupUpdateRow(
     ) {
         Box(
             modifier = Modifier
-                .size(width = 56.dp, height = 76.dp)
+                .size(width = Spacing.updateRowCoverWidth, height = Spacing.updateRowCoverHeight)
                 .clip(SquircleShape(Spacing.updateCardCorner)),
         ) {
             PosterImage(
@@ -479,7 +479,7 @@ private fun PopupUpdateRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .height(76.dp),
+                .height(Spacing.updateRowCoverHeight),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(

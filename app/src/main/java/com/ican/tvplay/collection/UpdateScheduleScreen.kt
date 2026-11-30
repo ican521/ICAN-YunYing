@@ -168,8 +168,11 @@ private fun ScheduleRow(
             items = WeekdayOptions,
             selectedIndex = selected,
             onSelectedIndexChange = onSelect,
-            // 每个选项卡片内边距统一 16dp
-            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            // 每个选项卡片内边距统一 16dp（[Spacing.preferenceRowInsideMargin]）
+            insideMargin = PaddingValues(
+                horizontal = Spacing.preferenceRowInsideMargin,
+                vertical = Spacing.preferenceRowInsideMargin,
+            ),
         )
         Text(
             text = title,
@@ -177,7 +180,10 @@ private fun ScheduleRow(
                 .align(Alignment.CenterStart)
                 .fillMaxWidth()
                 // 左侧距卡片 16dp，右侧给选项留出空间避免长标题重叠
-                .padding(start = 16.dp, end = 96.dp),
+                .padding(
+                    start = Spacing.preferenceRowInsideMargin,
+                    end = Spacing.preferenceRowTrailingReserve,
+                ),
             style = MiuixTheme.textStyles.body1,
             color = MiuixTheme.colorScheme.onSurface,
             maxLines = 1,

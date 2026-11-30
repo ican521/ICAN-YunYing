@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+import com.ican.tvplay.ui.theme.BrandBlue
+import com.ican.tvplay.ui.theme.BrightnessOrange
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.Favorites
@@ -281,14 +283,14 @@ object AppIcons {
         viewportHeight = 24f,
     ).addPath(
         pathData = addPathNodes("M12 8.04a3.96 3.96 0 1 0 0 7.92 3.96 3.96 0 1 0 0-7.92z"),
-        fill = SolidColor(Color(0xFFFF9F06)),
+        fill = SolidColor(BrightnessOrange),
     ).addPath(
         pathData = addPathNodes(
             "M12 3.64V1.38M12 20.36V22.62M3.64 12H1.38M20.36 12H22.62" +
                 "M6.09 6.09L4.49 4.49M17.91 17.91l1.6 1.6" +
                 "M6.09 17.91l-1.6 1.6M17.91 6.09l1.6-1.6",
         ),
-        stroke = SolidColor(Color(0xFFFF9F06)),
+        stroke = SolidColor(BrightnessOrange),
         strokeLineWidth = 2.37f,
         strokeLineCap = StrokeCap.Round,
         strokeLineJoin = StrokeJoin.Round,
@@ -308,10 +310,10 @@ object AppIcons {
                 "h3.78l4.77 4.28c.743.661 1.888.142 1.888-.838V5.01" +
                 "c0-.979-1.145-1.499-1.888-.838L6.81 8.46z",
         ),
-        fill = SolidColor(Color(0xFF3582FF)),
+        fill = SolidColor(BrandBlue),
     ).addPath(
         pathData = addPathNodes("M16.25 8.7a4.25 4.25 0 0 1 0 6.6M19.55 5.63a8.73 8.73 0 0 1 0 12.74"),
-        stroke = SolidColor(Color(0xFF3582FF)),
+        stroke = SolidColor(BrandBlue),
         strokeLineWidth = 2.36f,
         strokeLineCap = StrokeCap.Round,
     ).build()

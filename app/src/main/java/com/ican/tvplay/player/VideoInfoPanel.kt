@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.ican.tvplay.player.core.Players
+import com.ican.tvplay.ui.theme.Spacing
 import java.util.Locale
 
 /**
@@ -83,7 +84,7 @@ fun VideoInfoPanel(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(Spacing.infoPanelCorner))
             .background(Color(0xCC000000))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),

@@ -219,3 +219,16 @@ val BrandPink = Color(0xFFFF5C8A)
 // 平台 Dialog（播放页功能弹窗）的窗口 dim 无法引用 Kotlin 常量，
 // 在 themes.xml 用 android:backgroundDimAmount=0.4 对齐，两处取值必须保持一致。
 val PopupScrim: Color = Color(0x66000000)
+
+/**
+ * 危险操作强调色（删除/清空/注销类确认按钮的文字色）：#D32F2F。
+ * 白字压在本色上约 4.58:1，达 WCAG AA（早期内联的 #FF5C5C 只有约 3.9:1）。
+ * 禁止在弹窗里再内联写红色值。
+ */
+val DangerRed = Color(0xFFD32F2F)
+
+/**
+ * 澎湃OS 亮度图标橙（控制中心风格的手绘亮度图标专用）：#FF9F06。
+ * 属系统控件复刻色，不参与主题色板派生。
+ */
+val BrightnessOrange = Color(0xFFFF9F06)

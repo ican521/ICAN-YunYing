@@ -250,6 +250,48 @@ object Spacing {
 
     /** 选项描边宽度（播放页弹窗选项与选集「更多」选项共用，全局统一） */
     val optionBorder = 1.dp
+
+    // ===== 页面局部尺寸 =====
+    // 以下值只服务单一页面/单一组件，语义与上表全局档位不同（或不在档位表内），
+    // 因此不复用 [titleContentGap] 等全局常量——避免全局调档时把本页布局带偏。
+    // 新增同类值时请加在本段并同步 docs/04-UI规范.md「页面局部尺寸」一节。
+
+    /** 搜索栏页固定顶栏的上下内衬（状态栏下缘→搜索栏顶、搜索栏底→顶栏底）：16dp，与首页搜索栏一致 */
+    val searchBarVerticalGap = 16.dp
+
+    /** 词条胶囊左右内衬（高度由 [chipHeight] 居中产生，故只写水平方向） */
+    val chipPaddingH = 16.dp
+
+    /** 追番更新页：板块标题行（标题 + 「x 部」）底部间距 8dp，比全局 [titleContentGap] 紧一档 */
+    val updateSectionTitleBottomGap = 8.dp
+
+    /** 追番更新页：板块大卡片底部留白 8dp，与卡片顶部 16dp 内衬在视觉上配平 */
+    val updateCardBottomGap = 8.dp
+
+    /** 追番更新页：更新条目行上下内衬 8dp（相邻条目视觉间距 = 两个 8dp，呈连体列表） */
+    val updateRowPaddingV = 8.dp
+
+    /** 追番更新页：条目内海报缩略图宽度（3:4 竖版，配合 [updateRowCoverHeight]） */
+    val updateRowCoverWidth = 56.dp
+
+    /** 追番更新页：条目内海报缩略图高度，同时是右侧 4 行文字列的对齐高度 */
+    val updateRowCoverHeight = 76.dp
+
+    /** 追番更新页：「更新提醒」弹窗内列表的最大高度，超出后列表内部滚动 */
+    val updatePopupMaxHeight = 320.dp
+
+    /** 偏好项（miuix 偏好行）内部四边内衬 16dp：标题文字左缘与选项值左缘都对齐此值 */
+    val preferenceRowInsideMargin = 16.dp
+
+    /** 偏好项标题右侧预留 96dp：给右侧选项文字留出空间，避免长标题与选项重叠 */
+    val preferenceRowTrailingReserve = 96.dp
+
+    /**
+     * 播放页「视频信息」浮层圆角：6dp。
+     * 该浮层是等宽字体的小面积调试信息块（约 5 行），套 [corner] 的 16dp 会变成胶囊状，
+     * 故单独取小圆角；这是全项目唯一非 16dp 的卡片圆角，属有意例外。
+     */
+    val infoPanelCorner = 6.dp
 }
 
 /**

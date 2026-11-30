@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.ican.tvplay.ui.theme.DangerRed
 import com.ican.tvplay.ui.theme.PopupScrim
 import com.ican.tvplay.ui.theme.Spacing
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -198,7 +199,7 @@ fun MiuixConfirmDialog(
                 colors = if (danger) {
                     // #D32F2F + 白字约 4.58:1，达到 WCAG AA（原 #FF5C5C 约 3.9:1）
                     ButtonDefaults.textButtonColorsPrimary(
-                        color = Color(0xFFD32F2F),
+                        color = DangerRed,
                         textColor = Color.White,
                     )
                 } else {
