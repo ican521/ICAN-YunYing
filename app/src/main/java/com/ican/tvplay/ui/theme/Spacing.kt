@@ -285,13 +285,6 @@ object Spacing {
 
     /** 偏好项标题右侧预留 96dp：给右侧选项文字留出空间，避免长标题与选项重叠 */
     val preferenceRowTrailingReserve = 96.dp
-
-    /**
-     * 播放页「视频信息」浮层圆角：6dp。
-     * 该浮层是等宽字体的小面积调试信息块（约 5 行），套 [corner] 的 16dp 会变成胶囊状，
-     * 故单独取小圆角；这是全项目唯一非 16dp 的卡片圆角，属有意例外。
-     */
-    val infoPanelCorner = 6.dp
 }
 
 /**

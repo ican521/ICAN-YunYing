@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.ican.tvplay.player.core.Players
 import com.ican.tvplay.ui.theme.Spacing
+import com.ican.tvplay.ui.theme.SquircleShape
 import java.util.Locale
 
 /**
@@ -84,7 +84,7 @@ fun VideoInfoPanel(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(Spacing.infoPanelCorner))
+            .clip(SquircleShape(Spacing.corner))
             .background(Color(0xCC000000))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
