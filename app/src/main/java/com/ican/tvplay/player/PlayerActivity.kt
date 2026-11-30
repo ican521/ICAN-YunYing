@@ -99,10 +99,6 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK),
         )
         window.setFormat(android.graphics.PixelFormat.OPAQUE)
-        // 网盘类 jar 解析时会先弹一个「选择任意网盘扫码登录」再自己关掉，窗口实测活 ~157ms
-        // 必然上屏（进播放页闪一下）。这里给它装 Factory2，在解析期间把弹窗先按 400ms
-        // 再淡入：投机窗口看不见，真实扫码弹窗只是晚 0.4s 出现。详见 JarDialogQuieter。
-        JarDialogQuieter.install(this)
         // targetSdk 35+ 对手势回桌面默认开启自动进 PiP：播放页由 onUserLeaveHint 显式控制
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching {
