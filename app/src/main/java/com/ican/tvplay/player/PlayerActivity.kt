@@ -87,22 +87,6 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     private var pipVideoSizeListener: Player.Listener? = null
     private var wasInPip = false
 
-    /**
-     * 站源 jar 解析期间会投机性弹一个网盘登录 Dialog（拿到直链后自己立刻关掉）。
-     * 播放页是 Compose，解析瞬间主线程在合成首帧，jar 的 dismiss 被推后，
-     * 窗口跨过 vsync 真的画上屏 → 「闪一下」。峰米是 View 页，那个窗口一帧内就没了所以看不到。
-     *
-     * 这里把播放页上下文的 WindowManager 包一层，仅在 jar 调用期间（SpiderManager
-     * arm/disarm 之内）把 addView 延后 300ms，详见 [JarWindowGate]。
-     */
-    override fun getSystemService(name: String): Any? {
-        val service = super.getSystemService(name)
-        if (name == Context.WINDOW_SERVICE && service is android.view.WindowManager) {
-            return JarWindowGate.wrap(service)
-        }
-        return service
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

@@ -2,7 +2,6 @@ package com.ican.tvplay.data.remote
 
 import android.content.Context
 import android.util.Log
-import com.ican.tvplay.player.JarWindowGate
 import dalvik.system.DexClassLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -275,13 +274,8 @@ class SpiderManager(private val appContext: Context) {
         }
         lockOf(spider).withLock {
             runCatching {
-                JarWindowGate.arm()
-                try {
-                    spider.javaClass.getMethod("detailContent", List::class.java)
-                        .invoke(spider, ids) as? String ?: ""
-                } finally {
-                    JarWindowGate.disarm()
-                }
+                spider.javaClass.getMethod("detailContent", List::class.java)
+                    .invoke(spider, ids) as? String ?: ""
             }
         }.onFailure { Log.e(TAG, "detailContent fail", it) }.getOrDefault("")
     }
@@ -323,17 +317,12 @@ class SpiderManager(private val appContext: Context) {
                     lockOf(spider).withLock {
                         // runInterruptible：协程被取消/超时时打断阻塞在 jar 里的线程
                         runInterruptible(Dispatchers.IO) {
-                            JarWindowGate.arm()
-                            try {
-                                spider.javaClass.getMethod(
-                                    "playerContent",
-                                    String::class.java,
-                                    String::class.java,
-                                    List::class.java,
-                                ).invoke(spider, flag, id, vipFlags) as? String ?: ""
-                            } finally {
-                                JarWindowGate.disarm()
-                            }
+                            spider.javaClass.getMethod(
+                                "playerContent",
+                                String::class.java,
+                                String::class.java,
+                                List::class.java,
+                            ).invoke(spider, flag, id, vipFlags) as? String ?: ""
                         }
                     }
                 }
