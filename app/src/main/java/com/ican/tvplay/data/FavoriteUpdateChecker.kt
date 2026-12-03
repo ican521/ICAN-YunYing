@@ -124,6 +124,42 @@ class FavoriteUpdateChecker(
 ) {
 
     companion object {
+        /** 手动「重新检查」的结果缓存窗口：这之内点过就用上轮结果，不再打站源 */
+        private const val MANUAL_CACHE_TTL_MS = 3 * 60_000L
+
+        /** 整轮检测时间预算：到点就收工，剩余剧留给下一轮，避免用户无限等 */
+        private const val CHECK_BUDGET_MS = 60_000L
+
+        /** 批量详情上限（同一站源合并一次拉） */
+        private const val BATCH_TIMEOUT_MS = 25_000L
+
+        /** 单部补拉上限 */
+        private const val SINGLE_TIMEOUT_MS = 12_000L
+
+        /** 连续失败到这么多次就开始退避 */
+        private const val MAX_FAILS = 2
+
+        /** 退避时长：这段时间内自动检测跳过该剧（手动「重新检查」不受限） */
+        private const val BACKOFF_MS = 2 * 60 * 60_000L
+
+        /** 连续失败计数 / 退避截止时间（进程内，重启清零） */
+        private val failCounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
+        private val blockedUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+        private fun noteSuccess(videoId: String) {
+            failCounts.remove(videoId)
+            blockedUntil.remove(videoId)
+        }
+
+        private fun noteFailure(videoId: String, now: Long) {
+            val fails = (failCounts[videoId] ?: 0) + 1
+            failCounts[videoId] = fails
+            if (fails >= MAX_FAILS) {
+                blockedUntil[videoId] = now + BACKOFF_MS
+                Log.d(TAG, "backoff video=$videoId fails=$fails")
+            }
+        }
+
         /** 在跑的检测任务：用户点开详情/播放时取消，详情优先（不与播放抢网络） */
         @Volatile private var runningJob: Job? = null
 
@@ -194,7 +230,7 @@ class FavoriteUpdateChecker(
         // 按单部剧节流（不是全局），检测被取消或中途失败时，已查过的剧下次启动不重复拉。
         val periodStart = currentPeriodStart(settings.favoriteUpdatePeriod.value)
         val effectiveInterval = skipCheckedWithinMs
-        val favorites = if (force || periodStart <= 0L) {
+        val periodic = if (force || periodStart <= 0L) {
             allFavorites
         } else {
             allFavorites.filter {
@@ -203,7 +239,31 @@ class FavoriteUpdateChecker(
                     (effectiveInterval > 0L && now - it.lastCheckedAt >= effectiveInterval)
             }
         }
+        // 连续失败的剧退避：自动检测跳过，手动「重新检查」照常尝试
+        val favorites = if (force) {
+            periodic
+        } else {
+            periodic.filter { (blockedUntil[it.videoId] ?: 0L) <= now }
+        }
         if (favorites.isEmpty()) return@withContext 0
+
+        // 手动重检的结果缓存：刚查过就复用上轮结果，点一下立即出结果
+        if (force) {
+            val lastCheckAt = settings.favoriteUpdateLastCheckAt()
+            if (lastCheckAt > 0L && now - lastCheckAt < MANUAL_CACHE_TTL_MS) {
+                Log.d(TAG, "manual check reused cache age=${now - lastCheckAt}ms")
+                return@withContext 0
+            }
+        }
+
+        // 优先级：今天/昨天该更新的排前面，其次按最近更新倒序，时间预算不够时先保证这批
+        val today = FavoriteUpdates.todayWeekday(now)
+        val yesterday = if (today == 1) 7 else today - 1
+        val orderedFavorites = favorites.sortedWith(
+            compareByDescending<FavoriteEntity> { it.updateWeekday == today }
+                .thenByDescending { it.updateWeekday == yesterday }
+                .thenByDescending { it.lastUpdatedAt },
+        )
 
         // 详情优先：注册本次检测任务（用户拉详情时 cancelRunningCheck 取消），完成后自动清句柄
         val job = kotlinx.coroutines.currentCoroutineContext()[Job]
@@ -215,41 +275,62 @@ class FavoriteUpdateChecker(
 
         // 同一站源的收藏合并成一次详情请求：30 部集中在 2 个站源时请求数从 30 降到 2；
         // 站源之间并发 3 路，避免单个慢站源拖住全部。
-        val bySite = favorites.groupBy { it.sourceKey }
+        val bySite = orderedFavorites.groupBy { it.sourceKey }
         val semaphore = Semaphore(3)
         // 进度计数：多站源并发写，用原子量累加，回调给界面「已处理/总数」
-        val totalCount = favorites.size
+        val totalCount = orderedFavorites.size
         val doneCount = java.util.concurrent.atomic.AtomicInteger(0)
-        val increased = coroutineScope {
-            bySite.entries.map { (sourceKey, items) ->
-                async(Dispatchers.IO) {
-                    semaphore.withPermit {
-                        val site = config.sites.firstOrNull { it.key == sourceKey }
-                            ?: defaultSite
-                            ?: return@withPermit 0
-                        val counts = runCatching {
-                            fetchEpisodeCounts(site, config.spider, items.map { it.videoId })
-                        }.onFailure {
-                            Log.d(TAG, "check fail site=$sourceKey: ${it.message}")
-                        }.getOrDefault(emptyMap())
-                        var hit = 0
-                        items.forEach { favorite ->
-                            val latest = counts[favorite.videoId] ?: 0
-                            if (latest > 0) {
-                                if (applyResult(favorite, latest, System.currentTimeMillis())) {
-                                    onItemUpdated?.invoke()
-                                    hit++
+        val startedAt = System.currentTimeMillis()
+        // 整轮时间预算：到点收工（已处理的部分已落库），剩余留到下一轮
+        val increased = withTimeoutOrNull(CHECK_BUDGET_MS) {
+            coroutineScope {
+                bySite.entries.map { (sourceKey, items) ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            val site = config.sites.firstOrNull { it.key == sourceKey }
+                                ?: defaultSite
+                                ?: return@withPermit 0
+                            val siteStart = System.currentTimeMillis()
+                            val counts = runCatching {
+                                fetchEpisodeCounts(site, config.spider, items.map { it.videoId })
+                            }.onFailure {
+                                Log.d(TAG, "check fail site=$sourceKey: ${it.message}")
+                            }.getOrDefault(emptyMap())
+                            var hit = 0
+                            items.forEach { favorite ->
+                                val latest = counts[favorite.videoId] ?: 0
+                                if (latest > 0) {
+                                    noteSuccess(favorite.videoId)
+                                    if (applyResult(favorite, latest, System.currentTimeMillis())) {
+                                        onItemUpdated?.invoke()
+                                        hit++
+                                    }
+                                } else {
+                                    noteFailure(favorite.videoId, System.currentTimeMillis())
                                 }
+                                onProgress?.invoke(doneCount.incrementAndGet(), totalCount)
                             }
-                            onProgress?.invoke(doneCount.incrementAndGet(), totalCount)
+                            Log.d(
+                                TAG,
+                                "site done key=$sourceKey items=${items.size} hit=${counts.size} " +
+                                    "elapsed=${System.currentTimeMillis() - siteStart}ms",
+                            )
+                            hit
                         }
-                        hit
                     }
-                }
-            }.awaitAll().sum()
+                }.awaitAll().sum()
+            }
+        } ?: 0
+        val elapsed = System.currentTimeMillis() - startedAt
+        if (elapsed >= CHECK_BUDGET_MS) {
+            Log.d(TAG, "check budget hit elapsed=${elapsed}ms done=${doneCount.get()}/$totalCount")
         }
         settings.setFavoriteUpdateLastCheckAt(System.currentTimeMillis())
-        Log.d(TAG, "check done sites=${bySite.size} favorites=${favorites.size} increased=$increased")
+        Log.d(
+            TAG,
+            "check done sites=${bySite.size} favorites=${orderedFavorites.size} " +
+                "increased=$increased elapsed=${elapsed}ms",
+        )
         increased
     }
 
@@ -285,9 +366,11 @@ class FavoriteUpdateChecker(
         val wanted = videoIds.filter { it.isNotBlank() }.distinct()
         if (wanted.isEmpty()) return@withContext emptyMap()
         val result = linkedMapOf<String, Int>()
-        val batchItems = withTimeoutOrNull(40_000L) {
+        val batchStart = System.currentTimeMillis()
+        val batchItems = withTimeoutOrNull(BATCH_TIMEOUT_MS) {
             runCatching { fetchItems(site, configSpider, wanted) }.getOrDefault(emptyList())
         }.orEmpty()
+        val batchElapsed = System.currentTimeMillis() - batchStart
         batchItems.forEach { item ->
             val id = item.vodId
             if (id.isBlank() || result.containsKey(id)) return@forEach
@@ -295,12 +378,22 @@ class FavoriteUpdateChecker(
             if (count > 0) result[id] = count
         }
         // 批量没覆盖到的逐个补拉（站源只认单 ID 时走这里）
-        wanted.filterNot { result.containsKey(it) }.forEach { id ->
-            val single = withTimeoutOrNull(20_000L) {
+        val missing = wanted.filterNot { result.containsKey(it) }
+        val fallbackStart = System.currentTimeMillis()
+        missing.forEach { id ->
+            val single = withTimeoutOrNull(SINGLE_TIMEOUT_MS) {
                 runCatching { fetchItems(site, configSpider, listOf(id)).firstOrNull() }.getOrNull()
             }
             val count = single?.let { episodeCountOf(it) } ?: 0
             if (count > 0) result[id] = count
+        }
+        if (missing.isNotEmpty()) {
+            Log.d(
+                TAG,
+                "fetch site=${site.key} want=${wanted.size} batch=${batchItems.size} " +
+                    "batchMs=$batchElapsed fallback=${missing.size} " +
+                    "fallbackMs=${System.currentTimeMillis() - fallbackStart}",
+            )
         }
         result
     }
@@ -318,12 +411,9 @@ class FavoriteUpdateChecker(
         apiClient.detailBatch(site, ids)
     }
 
-    /** 详情条目的最新集号：解析所有线路的集标题取最大值，解析不出才退回条目数；无法解析返回 0 */
-    private fun episodeCountOf(item: VodItem): Int {
-        val video = with(VodParse) { item.toVideo(withEpisodes = true) }
-        if (video.playSources.isEmpty() && video.episodes.isEmpty()) return 0
-        return EpisodeNumber.latest(video)
-    }
+    /** 详情条目的最新集号：直接从 vod_play_url 扫集标题取最大值（不构造全量选集对象） */
+    private fun episodeCountOf(item: VodItem): Int =
+        EpisodeNumber.latestFromPlayUrl(item.vodPlayUrl)
 
     /** 写回检测结果；返回是否「集数增加（算一次更新）」 */
     private suspend fun applyResult(

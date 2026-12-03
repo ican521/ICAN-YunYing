@@ -96,4 +96,29 @@ object EpisodeNumber {
         if (parsed.isNotEmpty()) return parsed.max()
         return lines.maxOfOrNull { it.size } ?: 0
     }
+
+    /**
+     * 直接从 vod_play_url 抽最大集号（追更检测的快速路径）：
+     * 不构造 PlayLine / Episode 对象，只按 $$$ 分线路、# 分集、$ 切出集标题再走 [parse]。
+     * 口径与 [latest] 一致：任一标题能解析出集号就取最大值，全都解析不出才退回条目数。
+     */
+    fun latestFromPlayUrl(playUrl: String): Int {
+        if (playUrl.isBlank()) return 0
+        var max = 0
+        var maxSize = 0
+        for (group in playUrl.split("$$$")) {
+            var size = 0
+            for (segment in group.split("#")) {
+                // 与 VodParse.parsePlayLines 同口径：必须「标题$地址」两段都有值才算一条
+                val cut = segment.indexOf('$')
+                if (cut <= 0 || cut >= segment.length - 1) continue
+                val title = segment.substring(0, cut).trim()
+                size++
+                val value = if (title.isEmpty()) size else parse(title)
+                if (value != null && value > 0 && value <= 2000 && value > max) max = value
+            }
+            if (size > maxSize) maxSize = size
+        }
+        return if (max > 0) max else maxSize
+    }
 }
