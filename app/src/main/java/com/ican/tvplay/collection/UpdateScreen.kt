@@ -164,8 +164,9 @@ fun UpdateScreen(
                                 summary = when {
                                     !checking -> "手动检测全部收藏的最新集数"
                                     checkProgress.second > 0 ->
-                                        "正在检测收藏剧集更新…（${checkProgress.first}/${checkProgress.second}）"
-                                    else -> "正在检测收藏剧集更新…"
+                                        "已检测 ${checkProgress.first}/${checkProgress.second} · " +
+                                            "检测已在后台运行，退出当前页面不影响"
+                                    else -> "检测已在后台运行，退出当前页面不影响"
                                 },
                                 enabled = !checking,
                                 onClick = {
