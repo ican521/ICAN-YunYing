@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 
@@ -49,7 +48,6 @@ import com.ican.tvplay.ui.UpdatesViewModel
 import com.ican.tvplay.ui.appViewModel
 import com.ican.tvplay.ui.components.EmptyState
 import com.ican.tvplay.ui.components.MiuixBackButton
-import com.ican.tvplay.ui.components.MiuixConfirmDialog
 import com.ican.tvplay.ui.components.MiuixBottomSheetDialog
 import com.ican.tvplay.ui.components.PosterImage
 import com.ican.tvplay.ui.components.pageHorizontalPadding
@@ -84,11 +82,8 @@ fun UpdateScreen(
     val checkProgress by viewModel.checkProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val hasUpdates = updates.isNotEmpty()
     // 手动检测的结果反馈：点「重新检查」后等 checking 由 true → false 再提示完成
     var awaitCheckFeedback by remember { mutableStateOf(false) }
-    // 「全部标记已读」二次确认弹窗
-    var showMarkAllConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(checking) {
         if (awaitCheckFeedback && !checking) {
             awaitCheckFeedback = false
@@ -178,14 +173,6 @@ fun UpdateScreen(
                                 },
                             )
                             ArrowPreference(
-                                title = "全部标记已读",
-                                // 列表按「已看到集数」判定：标记已读=压住到这部剧下次加更为止
-                                summary = "清掉这些更新，等站源出新集再提醒",
-                                enabled = hasUpdates,
-                                // 批量操作会清空整个「攒着未看」列表：先二次确认，避免误触
-                                onClick = { showMarkAllConfirm = true },
-                            )
-                            ArrowPreference(
                                 title = "配置更新提醒",
                                 summary = "为收藏的视频设置每周更新日",
                                 onClick = onScheduleClick,
@@ -200,7 +187,6 @@ fun UpdateScreen(
                                 title = "攒着未看",
                                 items = updates,
                                 onPlay = { play(it) },
-                                onMarkRead = { viewModel.markRead(it.favorite.videoId) },
                             )
                         }
                     }
@@ -219,28 +205,6 @@ fun UpdateScreen(
             }
         }
     }
-
-    // 「全部标记已读」二次确认：批量清空「攒着未看」，避免误触
-    MiuixConfirmDialog(
-        show = showMarkAllConfirm,
-        title = "全部标记已读",
-        content = if (hasUpdates) {
-            "把攒着的 ${updates.size} 部更新全部标记为已看？标记后列表清空，等站源再出新集才会重新出现。"
-        } else {
-            "当前没有攒着的更新。"
-        },
-        confirmText = "标记已读",
-        onConfirm = {
-            viewModel.markAllRead()
-            showMarkAllConfirm = false
-            android.widget.Toast.makeText(
-                context,
-                "已全部标记为已看",
-                android.widget.Toast.LENGTH_SHORT,
-            ).show()
-        },
-        onDismiss = { showMarkAllConfirm = false },
-    )
 }
 
 /**
@@ -297,7 +261,6 @@ private fun UpdateSectionCard(
     title: String,
     items: List<FavoriteUpdateItem>,
     onPlay: (FavoriteUpdateItem) -> Unit,
-    onMarkRead: (FavoriteUpdateItem) -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
         SectionTitle(
@@ -313,7 +276,6 @@ private fun UpdateSectionCard(
             UpdateRow(
                 item = item,
                 onClick = { onPlay(item) },
-                onMarkRead = { onMarkRead(item) },
             )
         }
         // 卡片底部留白，与顶部 16dp 内边距在视觉上平衡
@@ -343,17 +305,16 @@ private fun SectionTitle(text: String, count: Int, modifier: Modifier = Modifier
     }
 }
 
-/** 更新条目：板块大卡片内的一行（海报 + 标题 + 更新进度 + 单部「已看」） */
+/** 更新条目：板块大卡片内的一行（海报 + 标题 + 更新进度；看完最新一集后由判定自动移出） */
 @Composable
 private fun UpdateRow(
     item: FavoriteUpdateItem,
     onClick: () -> Unit,
-    onMarkRead: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // 连体行仅保留点击，不显示任何按压蒙层/缩放（按压反馈只留给右侧「已看」按钮）
+            // 连体行仅保留点击，不显示任何按压蒙层/缩放
             .tvCardEffect(
                 onClick = onClick,
                 shape = RectangleShape,
@@ -421,19 +382,6 @@ private fun UpdateRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(8.dp))
-        // 每行重复的次级操作：去掉灰底胶囊，改成透明底文字按钮，避免按钮盖过更新信息；
-        // 按压时的 miuix 蒙层/缩放由 TextButton 自带，保留
-        TextButton(
-            text = "已看",
-            onClick = onMarkRead,
-            colors = ButtonDefaults.textButtonColors(
-                color = Color.Transparent,
-                disabledColor = Color.Transparent,
-                textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                disabledTextColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            ),
-        )
     }
 }
 
