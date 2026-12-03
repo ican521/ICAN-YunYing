@@ -2575,6 +2575,9 @@ private fun rememberStatusBarTopDp(): Dp {
     }
 }
 
+/** 站源备注里的「全 85 集」这类全片完结写法 */
+private val FinishedRemarkRegex = Regex("""全\s*\d+\s*集""")
+
 /** 外挂字幕文件选择器的 MIME 过滤：覆盖 srt/ass/ssa/vtt/ttml，以及文件管理器把字幕标成 octet-stream 的情况 */
 private val SUBTITLE_MIME_TYPES = arrayOf(
     "text/*",
@@ -3026,15 +3029,23 @@ private fun VideoMetaSection(
 
         // 更新备注/站源/年份/地区/类型：信息行之间保持行内密度 itemSpacing
         Column(verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
-            // 更新备注（fongmi: remark）：集数取所有线路集标题解析出的最大集号，与追番页同口径
+            // 更新备注（fongmi: remark）：完结与否跟站源备注（vod_remarks = v.rating）走，
+            // 站源说完结就显示「已完结」；否则显示「更新至第 X 集」，
+            // X 用所有线路集标题解析出的最大集号，与追番页同口径
             val allEpisodeLines = if (v.playSources.isNotEmpty()) {
                 v.playSources.map { it.episodes }
             } else {
                 listOf(v.episodes)
             }
+            val siteRemark = v.rating.trim()
+            val finishedBySite = siteRemark.contains("完结") ||
+                siteRemark.contains("全集") ||
+                FinishedRemarkRegex.containsMatchIn(siteRemark)
             val latestEpisodeNo = com.ican.tvplay.data.EpisodeNumber.latest(v)
             val remark = when {
+                finishedBySite -> "已完结"
                 latestEpisodeNo <= 0 -> ""
+                // 站源没给备注时，退回「最后一集标题含完结」
                 allEpisodeLines.any { line -> line.lastOrNull()?.title?.contains("完结") == true } ->
                     "已完结"
                 else -> "更新至第${latestEpisodeNo}集"
