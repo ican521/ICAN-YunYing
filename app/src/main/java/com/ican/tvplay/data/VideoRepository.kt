@@ -1059,6 +1059,7 @@ class VideoRepository(
             // 条目自带样式（fongmi Vod.getStyle）：优先 style 字段，其次 land/circle/ratio 折算
             cardStyleType = (style?.let { parseStyle(it) } ?: styleOf(land, circle, ratio))?.normalizedType().orEmpty(),
             cardStyleRatio = (style?.let { parseStyle(it) } ?: styleOf(land, circle, ratio))?.effectiveRatio() ?: 0f,
+            updatedAt = vodTime.trim(),
         )
     }
 

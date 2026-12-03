@@ -60,4 +60,6 @@ data class Video(
     val cardStyleType: String = "",
     /** 条目自带宽高比（fongmi Vod.style.ratio / land / circle 折算），0 = 无信号 */
     val cardStyleRatio: Float = 0f,
+    /** 站源更新时间（vod_time，常形如「2026-12-02 18:00:00」）：详情页「更新：」行用，空 = 站源没给 */
+    val updatedAt: String = "",
 )

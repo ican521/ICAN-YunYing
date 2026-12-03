@@ -3097,6 +3097,15 @@ private fun VideoMetaSection(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
+            // 更新时间（fongmi: vod_time）：站源常给「2026-12-02 18:00:00」，只显示到日期；没有就不占行
+            val updatedDate = v.updatedAt.substringBefore(' ').substringBefore('T').trim()
+            if (updatedDate.isNotBlank()) {
+                Text(
+                    text = "更新：$updatedDate",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
         }
     }
 }
