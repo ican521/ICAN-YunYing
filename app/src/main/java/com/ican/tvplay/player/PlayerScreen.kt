@@ -93,6 +93,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TabRowDefaults
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
@@ -4815,17 +4816,25 @@ private fun EpisodeSideSheet(
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val configuration = LocalConfiguration.current
-    val textStyle = TextStyle(fontSize = 14.sp)
     // fongmi getWidth()：minWidth=200dp，逐项取最长文本宽，上限为屏宽 1/2（1/3 会在平板横屏截断长集名）。
     // 文本宽需另加按钮水平内边距 24dp（左右各 12dp）+ 面板水平边距 32dp（dialogContentMargin 左右各 16dp），
-    // 否则实际可用显示宽比测量值少 ~56dp，中短集名仍会被截断
-    val panelWidth = remember(episodes, configuration) {
+    // 否则实际可用显示宽比测量值少 ~56dp，中短集名仍会被截断。
+    // 测量样式必须与渲染一致：选中项是 SemiBold，行内文本还继承 LocalTextStyle（含字距），
+    // 只按 Normal 14sp 量会偏窄，标题仍被 Ellipsis 截掉；再加 8dp 余量吸收像素取整误差。
+    val baseStyle = LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp))
+    val measureStyles = remember(baseStyle) {
+        listOf(baseStyle, baseStyle.copy(fontWeight = FontWeight.SemiBold))
+    }
+    val panelWidth = remember(episodes, configuration, measureStyles) {
         val minPx = with(density) { 200.dp.toPx() }
         val maxPx = with(density) { configuration.screenWidthDp.dp.toPx() / 2f }
-        val paddingPx = with(density) { (24.dp + Spacing.dialogContentMargin * 2).toPx() }
+        val paddingPx = with(density) { (24.dp + Spacing.dialogContentMargin * 2 + 8.dp).toPx() }
         var w = minPx
         episodes.forEach { ep ->
-            w = maxOf(w, textMeasurer.measure(ep.title, textStyle).size.width + paddingPx)
+            val textWidth = measureStyles.maxOf { style ->
+                textMeasurer.measure(ep.title, style).size.width
+            }
+            w = maxOf(w, textWidth + paddingPx)
         }
         with(density) { minOf(w, maxPx).toDp() }
     }
