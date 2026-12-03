@@ -3026,12 +3026,18 @@ private fun VideoMetaSection(
 
         // 更新备注/站源/年份/地区/类型：信息行之间保持行内密度 itemSpacing
         Column(verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
-            // 更新备注（fongmi: remark）
-            val eps = v.playSources.firstOrNull()?.episodes ?: v.episodes
+            // 更新备注（fongmi: remark）：集数取所有线路集标题解析出的最大集号，与追番页同口径
+            val allEpisodeLines = if (v.playSources.isNotEmpty()) {
+                v.playSources.map { it.episodes }
+            } else {
+                listOf(v.episodes)
+            }
+            val latestEpisodeNo = com.ican.tvplay.data.EpisodeNumber.latest(v)
             val remark = when {
-                eps.isEmpty() -> ""
-                eps.last().title.contains("完结") -> "已完结"
-                else -> "更新至第${eps.size}集"
+                latestEpisodeNo <= 0 -> ""
+                allEpisodeLines.any { line -> line.lastOrNull()?.title?.contains("完结") == true } ->
+                    "已完结"
+                else -> "更新至第${latestEpisodeNo}集"
             }
             if (remark.isNotBlank()) {
                 Text(
