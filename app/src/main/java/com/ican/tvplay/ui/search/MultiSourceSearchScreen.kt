@@ -101,6 +101,9 @@ fun MultiSourceSearchResults(
     val displayVideos by vm.displayVideos.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val searchedQuery by vm.query.collectAsStateWithLifecycle()
+    // 普通卡片列数跟随设置（横屏/竖屏各一份），与首页、收藏页共用同一份偏好
+    val posterColumnsLand by vm.posterColumnsLandscape.collectAsStateWithLifecycle()
+    val posterColumnsPort by vm.posterColumnsPortrait.collectAsStateWithLifecycle()
     // 结果卡片样式（右上角切换钮持久化）：POSTER=竖版海报网格 / WIDE=长条横卡
     val cardStyle by vm.cardStyle.collectAsStateWithLifecycle()
     val wideCards = cardStyle == com.ican.tvplay.data.SearchCardStyle.WIDE
@@ -190,9 +193,15 @@ fun MultiSourceSearchResults(
                 // 平板竖屏（< 900dp）：3 列；平板横屏（≥ 900dp）：按最小卡宽自适应。
                 val configuration = LocalConfiguration.current
                 val isPhone = configuration.smallestScreenWidthDp < 600
+                // 竖版海报网格的列数跟随设置（与首页/收藏页共用「普通卡片列数」），横屏/竖屏各取各的
+                val posterOverride = com.ican.tvplay.ui.components.posterColumnsForCurrentOrientation(
+                    posterColumnsLand,
+                    posterColumnsPort,
+                )
                 val columns = when {
                     // 长条横卡：手机右侧剩余宽度约 244dp → 1 列；平板自动 2 列
                     wideCards -> GridCells.Adaptive(minSize = 248.dp)
+                    posterOverride != null -> GridCells.Fixed(posterOverride)
                     isPhone -> GridCells.Fixed(2)
                     configuration.screenWidthDp < 900 -> GridCells.Fixed(3)
                     else -> GridCells.Adaptive(minSize = 160.dp)

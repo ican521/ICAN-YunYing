@@ -103,9 +103,21 @@ fun videoGridColumns(size: HomeLayoutSize, override: Int? = null): GridCells {
 }
 
 /**
+ * 当前姿态该用的普通卡片列数覆盖：横屏取横屏值、竖屏取竖屏值（null = 默认自动）。
+ * 收藏页 / 历史页 / 搜索页与首页共用同一份「普通卡片列数」设置，列数保持一致。
+ */
+@Composable
+fun posterColumnsForCurrentOrientation(landscape: Int?, portrait: Int?): Int? =
+    if (LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+        landscape
+    } else {
+        portrait
+    }
+
+/**
  * 「默认（自动）」档下宽卡（4:3，爱刷 / 易直播这类短视、直播源）的列数：
- * 取普通卡片列数的 0.6 倍（最少 2 列）——4:3 宽卡比 5:7 竖卡矮，同屏列数少一档才保持相近观感。
- * 1069dp 横屏（竖卡 5 列）→ 3 列；更大屏（竖卡 7 列）→ 4 列；668dp 竖屏（竖卡 3 列）→ 2 列。
+ * 取普通卡片列数的 0.8 倍（最少 2 列）——4:3 宽卡比 5:7 竖卡矮，同屏列数少一档才保持相近观感。
+ * 1069dp 横屏（竖卡 5 列）→ 4 列；更大屏（竖卡 7 列）→ 6 列；668dp 竖屏（竖卡 3 列）→ 2 列。
  */
 @Composable
 fun defaultWideColumns(size: HomeLayoutSize): Int =
@@ -115,7 +127,7 @@ fun defaultWideColumns(size: HomeLayoutSize): Int =
  * 同上，但显式给定屏宽（dp）。
  */
 fun defaultWideColumns(widthDp: Int, size: HomeLayoutSize): Int =
-    kotlin.math.round(defaultPosterColumns(widthDp, size) * 0.6f).toInt().coerceAtLeast(2)
+    kotlin.math.round(defaultPosterColumns(widthDp, size) * 0.8f).toInt().coerceAtLeast(2)
 
 /**
  * 横版宽卡的最终列数。

@@ -66,6 +66,13 @@ class MultiSourceSearchViewModel(appContext: Context) : ViewModel() {
     /** 站源总数（用于左侧「全部」条目显示总条数） */
     val totalVideoCount: Int get() = _sites.value.sumOf { it.videos.size }
 
+    /** 普通卡片列数覆盖（横屏 / 竖屏；null = 默认自适应）—— 与首页、收藏页共用同一份设置 */
+    val posterColumnsLandscape: StateFlow<Int?> = settings.posterColumnsLandscape
+    val posterColumnsPortrait: StateFlow<Int?> = settings.posterColumnsPortrait
+
+    /** 网格布局大小（小/中/大），与首页同一份设置 */
+    val homeLayoutSize: StateFlow<com.ican.tvplay.data.HomeLayoutSize> = settings.homeLayoutSize
+
     private val _selectedIndex = MutableStateFlow(ALL_SITES_INDEX)
     val selectedIndex: StateFlow<Int> = _selectedIndex.asStateFlow()
 

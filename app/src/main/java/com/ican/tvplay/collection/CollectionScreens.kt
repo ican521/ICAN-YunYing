@@ -99,6 +99,9 @@ fun FavoritesScreen(
     // 追番入口只关心「攒着未看」的总数（今日/往日更新已合并为一个板块）
     val updates by updatesViewModel.allUpdates.collectAsStateWithLifecycle()
     val homeLayoutSize by viewModel.homeLayoutSize.collectAsStateWithLifecycle()
+    // 普通卡片列数跟随设置（横屏/竖屏各一份），与首页共用同一份偏好
+    val posterColumnsLand by viewModel.posterColumnsLandscape.collectAsStateWithLifecycle()
+    val posterColumnsPort by viewModel.posterColumnsPortrait.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -159,7 +162,13 @@ fun FavoritesScreen(
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = videoGridColumns(homeLayoutSize),
+                    columns = videoGridColumns(
+                        homeLayoutSize,
+                        com.ican.tvplay.ui.components.posterColumnsForCurrentOrientation(
+                            posterColumnsLand,
+                            posterColumnsPort,
+                        ),
+                    ),
                     modifier = Modifier
                         .fillMaxSize(),
                     contentPadding = PaddingValues(
@@ -402,6 +411,9 @@ fun HistoryScreen(
     val viewModel = appViewModel { CollectionViewModel(this) }
     val histories by viewModel.histories.collectAsStateWithLifecycle()
     val homeLayoutSize by viewModel.homeLayoutSize.collectAsStateWithLifecycle()
+    // 普通卡片列数跟随设置（横屏/竖屏各一份），与首页共用同一份偏好
+    val posterColumnsLand by viewModel.posterColumnsLandscape.collectAsStateWithLifecycle()
+    val posterColumnsPort by viewModel.posterColumnsPortrait.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // 预取窗口：默认只向前预取视口 10%~50%、向后 0 像素，快滑时每张卡都是「滚到眼前才开始组合」，
@@ -470,7 +482,13 @@ fun HistoryScreen(
                 EmptyState(text = "还没有观看记录")
             } else {
                 LazyVerticalGrid(
-                    columns = videoGridColumns(homeLayoutSize),
+                    columns = videoGridColumns(
+                        homeLayoutSize,
+                        com.ican.tvplay.ui.components.posterColumnsForCurrentOrientation(
+                            posterColumnsLand,
+                            posterColumnsPort,
+                        ),
+                    ),
                     state = gridState,
                     modifier = Modifier
                         .fillMaxSize(),

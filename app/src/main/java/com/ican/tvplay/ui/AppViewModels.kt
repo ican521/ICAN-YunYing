@@ -345,6 +345,10 @@ class CollectionViewModel(container: AppContainer) : ViewModel() {
     /** 网格布局大小（小/中/大）：收藏/历史页列数跟随「设置-首页布局大小」，与首页同一规则 */
     val homeLayoutSize: StateFlow<com.ican.tvplay.data.HomeLayoutSize> = settings.homeLayoutSize
 
+    /** 普通卡片列数覆盖（横屏 / 竖屏；null = 默认自适应）—— 收藏页与首页共用同一份设置 */
+    val posterColumnsLandscape: StateFlow<Int?> = settings.posterColumnsLandscape
+    val posterColumnsPortrait: StateFlow<Int?> = settings.posterColumnsPortrait
+
     /** 收藏点击播放的准备结果：带选集的完整视频 + 所在站点信息（播放页延迟解析需要） */
     data class PreparedFavoritePlay(
         val video: Video,

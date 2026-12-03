@@ -98,6 +98,25 @@ class SettingsRepository(context: Context) {
         }.apply()
     }
 
+    /**
+     * 一次性清掉早期版本遗留的「具体列数」覆盖：那时选中「默认」也会把当时算出的 2 存进偏好，
+     * 结果默认档被钉死在 2 列（宽卡应随屏宽算成 4 列）。清空一次后「默认」才是真的默认。
+     */
+    private fun migrateGridColumnDefaultsOnce() {
+        if (prefs.getBoolean(KEY_GRID_COLUMNS_RESET, false)) return
+        prefs.edit()
+            .remove(KEY_POSTER_COLUMNS_LANDSCAPE)
+            .remove(KEY_POSTER_COLUMNS_PORTRAIT)
+            .remove(KEY_WIDE_COLUMNS_LANDSCAPE)
+            .remove(KEY_WIDE_COLUMNS_PORTRAIT)
+            .putBoolean(KEY_GRID_COLUMNS_RESET, true)
+            .apply()
+    }
+
+    init {
+        migrateGridColumnDefaultsOnce()
+    }
+
     /** 首页普通卡片列数（横屏）：null = 默认（按屏幕宽度自适应） */
     private val _posterColumnsLandscape = MutableStateFlow(
         readOptionalColumns(KEY_POSTER_COLUMNS_LANDSCAPE),
@@ -682,6 +701,8 @@ class SettingsRepository(context: Context) {
         const val KEY_WIDE_COLUMNS_LANDSCAPE = "home_wide_columns_land"
         /** 首页宽卡（4:3）列数覆盖（竖屏；缺省 = 默认） */
         const val KEY_WIDE_COLUMNS_PORTRAIT = "home_wide_columns_port"
+        /** 列数覆盖一次性重置标记（见 migrateGridColumnDefaultsOnce） */
+        const val KEY_GRID_COLUMNS_RESET = "grid_columns_reset_v1"
         const val KEY_SYNC_MODE = "sync_mode"
         // 追番更新检测周期：0 每次启动 / 1 每天 / 2 每周（自然周，周一 0 点起）
         const val KEY_FAVORITE_UPDATE_PERIOD = "favorite_update_period"
