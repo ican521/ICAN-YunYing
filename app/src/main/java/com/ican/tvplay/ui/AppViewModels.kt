@@ -509,12 +509,22 @@ class UpdatesViewModel(container: AppContainer) : ViewModel() {
             )
         }
 
+    /** 手动检测进度（已处理, 总数）；未在检测时为 (0,0) */
+    private val _checkProgress = MutableStateFlow(0 to 0)
+    val checkProgress: StateFlow<Pair<Int, Int>> = _checkProgress.asStateFlow()
+
     /** 手动重新检查（忽略频率节流） */
     fun manualCheck() {
         if (_checking.value) return
         viewModelScope.launch {
             _checking.value = true
-            runCatching { checker.check(force = true) }
+            _checkProgress.value = 0 to 0
+            runCatching {
+                checker.check(force = true, onProgress = { done, total ->
+                    _checkProgress.value = done to total
+                })
+            }
+            _checkProgress.value = 0 to 0
             _checking.value = false
         }
     }

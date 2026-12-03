@@ -81,6 +81,7 @@ fun UpdateScreen(
     val viewModel = appViewModel { UpdatesViewModel(this) }
     val updates by viewModel.allUpdates.collectAsStateWithLifecycle()
     val checking by viewModel.checking.collectAsStateWithLifecycle()
+    val checkProgress by viewModel.checkProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hasUpdates = updates.isNotEmpty()
@@ -163,7 +164,13 @@ fun UpdateScreen(
                         Card(modifier = Modifier.fillMaxWidth()) {
                             ArrowPreference(
                                 title = "重新检查",
-                                summary = if (checking) "正在检测收藏剧集更新…" else "手动检测全部收藏的最新集数",
+                                // 检测状态只在这里显示一处（不再在列表区重复提示），并带实时进度
+                                summary = when {
+                                    !checking -> "手动检测全部收藏的最新集数"
+                                    checkProgress.second > 0 ->
+                                        "正在检测收藏剧集更新…（${checkProgress.first}/${checkProgress.second}）"
+                                    else -> "正在检测收藏剧集更新…"
+                                },
                                 enabled = !checking,
                                 onClick = {
                                     awaitCheckFeedback = true
@@ -198,33 +205,16 @@ fun UpdateScreen(
                     }
 
             }
-            // 无更新时在列表上层居中显示空态（顶部操作卡片仍可点击）
-            if (updates.isEmpty()) {
-                if (checking) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(
-                                top = innerPadding.calculateTopPadding(),
-                                bottom = Spacing.contentBottomInset,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "正在检测收藏剧集更新…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                } else {
-                    EmptyState(
-                        text = "暂无更新",
-                        modifier = Modifier.padding(
-                            top = innerPadding.calculateTopPadding(),
-                            bottom = Spacing.contentBottomInset,
-                        ),
-                    )
-                }
+            // 无更新时的空态（顶部操作卡片仍可点击）。检测中不在这里再提示，避免与
+            // 「重新检查」副标题的检测状态重复，列表区保持空白
+            if (updates.isEmpty() && !checking) {
+                EmptyState(
+                    text = "暂无更新",
+                    modifier = Modifier.padding(
+                        top = innerPadding.calculateTopPadding(),
+                        bottom = Spacing.contentBottomInset,
+                    ),
+                )
             }
         }
     }

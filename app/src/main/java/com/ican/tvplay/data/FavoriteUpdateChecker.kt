@@ -159,11 +159,13 @@ class FavoriteUpdateChecker(
      * [force] = true 忽略频率节流（手动「重新检查」）。
      * [skipCheckedWithinMs] 额外跳过最近这么长时间内检测过的剧（播放中恢复检测用）。
      * [onItemUpdated] 每检测到一部剧集数增加时回调一次，供调用方逐条刷新界面。
+     * [onProgress] 每处理完一部剧回调一次（已处理数, 总数），供界面显示检测进度。
      */
     suspend fun check(
         force: Boolean = false,
         skipCheckedWithinMs: Long = 0L,
         onItemUpdated: (suspend () -> Unit)? = null,
+        onProgress: ((done: Int, total: Int) -> Unit)? = null,
     ): Int = withContext(Dispatchers.IO) {
         if (!settings.favoriteUpdateCheckEnabled.value) return@withContext 0
         val configUrl = settings.configUrl.value
@@ -205,6 +207,9 @@ class FavoriteUpdateChecker(
         // 站源之间并发 3 路，避免单个慢站源拖住全部。
         val bySite = favorites.groupBy { it.sourceKey }
         val semaphore = Semaphore(3)
+        // 进度计数：多站源并发写，用原子量累加，回调给界面「已处理/总数」
+        val totalCount = favorites.size
+        val doneCount = java.util.concurrent.atomic.AtomicInteger(0)
         val increased = coroutineScope {
             bySite.entries.map { (sourceKey, items) ->
                 async(Dispatchers.IO) {
@@ -219,12 +224,14 @@ class FavoriteUpdateChecker(
                         }.getOrDefault(emptyMap())
                         var hit = 0
                         items.forEach { favorite ->
-                            val latest = counts[favorite.videoId] ?: return@forEach
-                            if (latest <= 0) return@forEach
-                            if (applyResult(favorite, latest, System.currentTimeMillis())) {
-                                onItemUpdated?.invoke()
-                                hit++
+                            val latest = counts[favorite.videoId] ?: 0
+                            if (latest > 0) {
+                                if (applyResult(favorite, latest, System.currentTimeMillis())) {
+                                    onItemUpdated?.invoke()
+                                    hit++
+                                }
                             }
+                            onProgress?.invoke(doneCount.incrementAndGet(), totalCount)
                         }
                         hit
                     }
