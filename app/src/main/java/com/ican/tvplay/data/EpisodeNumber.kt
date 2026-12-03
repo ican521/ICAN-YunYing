@@ -29,6 +29,9 @@ object EpisodeNumber {
     /** 22集 / 22话（没有「第」字） */
     private val suffixPattern = Regex("""(\d{1,5})\s*[集话期回]""")
 
+    /** 「158- 169」这类起止区间（有的站源把分段合集的集数写成区间），取右端当集号 */
+    private val rangePattern = Regex("""(\d{1,4})\s*[-–—~～至]\s*(\d{1,4})""")
+
     /** 标题本身就是数字：「22」 */
     private val plainPattern = Regex("""^(\d{1,5})$""")
 
@@ -45,6 +48,13 @@ object EpisodeNumber {
             ?.let { return it }
         suffixPattern.findAll(text).lastOrNull()?.groupValues?.getOrNull(1)?.toPositive()
             ?.let { return it }
+        // 区间取较大的一侧：「[1.40GB] 158- 169 4K」→169；2023-2024 这类年份会被上限挡掉
+        rangePattern.findAll(text).lastOrNull()?.let { m ->
+            val left = m.groupValues[1].toPositive() ?: 0
+            val right = m.groupValues[2].toPositive() ?: 0
+            val pick = maxOf(left, right)
+            if (pick > 0) return pick
+        }
         bareHanPattern.find(text)?.groupValues?.getOrNull(1)?.toPositive()
             ?.let { return it }
         return plainPattern.find(text)?.groupValues?.getOrNull(1)?.toPositive()
