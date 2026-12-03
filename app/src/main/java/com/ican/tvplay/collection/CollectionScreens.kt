@@ -95,8 +95,8 @@ fun FavoritesScreen(
     val viewModel = appViewModel { CollectionViewModel(this) }
     val updatesViewModel = appViewModel { com.ican.tvplay.ui.UpdatesViewModel(this) }
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
-    val todayUpdates by updatesViewModel.todayUpdates.collectAsStateWithLifecycle()
-    val pendingUpdates by updatesViewModel.pendingUpdates.collectAsStateWithLifecycle()
+    // 追番入口只关心「攒着未看」的总数（今日/往日更新已合并为一个板块）
+    val updates by updatesViewModel.allUpdates.collectAsStateWithLifecycle()
     val homeLayoutSize by viewModel.homeLayoutSize.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -146,8 +146,7 @@ fun FavoritesScreen(
                         .padding(horizontal = pageHorizontalPadding()),
                 ) {
                     UpdatesEntry(
-                        todayCount = todayUpdates.size,
-                        pendingCount = pendingUpdates.size,
+                        count = updates.size,
                         onClick = onUpdatesClick,
                     )
                     EmptyState(
@@ -173,8 +172,7 @@ fun FavoritesScreen(
                 ) {
                 item(contentType = "updates_entry", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     UpdatesEntry(
-                        todayCount = todayUpdates.size,
-                        pendingCount = pendingUpdates.size,
+                        count = updates.size,
                         onClick = onUpdatesClick,
                     )
                 }
@@ -248,7 +246,7 @@ fun FavoritesScreen(
 
 
 /**
- * 收藏页顶部的「追番更新」入口：今日更新 + 待看更新数量汇总，
+ * 收藏页顶部的「追番更新」入口：只汇总「攒着未看」的总数，
  * 点击进入追番更新页。没有任何更新时也保留入口（说明文字改为引导语）。
  *
  * 用 miuix ArrowPreference，与设置页入口同构：标题 / 副标题沿用 ArrowPreference
@@ -256,19 +254,13 @@ fun FavoritesScreen(
  */
 @Composable
 private fun UpdatesEntry(
-    todayCount: Int,
-    pendingCount: Int,
+    count: Int,
     onClick: () -> Unit,
 ) {
-    val total = todayCount + pendingCount
     Card(modifier = Modifier.fillMaxWidth()) {
         ArrowPreference(
             title = "追番更新",
-            summary = when {
-                total == 0 -> "收藏的剧集有更新时会在这里提醒"
-                todayCount > 0 -> "今日更新 $todayCount 部 · 待看 $total 部"
-                else -> "有 $total 部已更新未看"
-            },
+            summary = if (count == 0) "收藏的剧集有更新时会在这里提醒" else "攒着 $count 部未看",
             onClick = onClick,
         )
     }

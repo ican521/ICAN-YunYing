@@ -49,6 +49,7 @@ import com.ican.tvplay.ui.UpdatesViewModel
 import com.ican.tvplay.ui.appViewModel
 import com.ican.tvplay.ui.components.EmptyState
 import com.ican.tvplay.ui.components.MiuixBackButton
+import com.ican.tvplay.ui.components.MiuixConfirmDialog
 import com.ican.tvplay.ui.components.MiuixBottomSheetDialog
 import com.ican.tvplay.ui.components.PosterImage
 import com.ican.tvplay.ui.components.pageHorizontalPadding
@@ -68,7 +69,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 追番更新页：收藏页入口进入。
- * 分「今日更新」「待看更新」两组，点击条目直接进播放页并选中第一条未看集；
+ * 单板块「攒着未看」（不再区分今日/往日更新），点击条目直接进播放页并选中第一条未看集；
  * 支持单部标记已看、全部已读、手动重新检查。
  */
 @Composable
@@ -78,14 +79,15 @@ fun UpdateScreen(
     onScheduleClick: () -> Unit = {},
 ) {
     val viewModel = appViewModel { UpdatesViewModel(this) }
-    val today by viewModel.todayUpdates.collectAsStateWithLifecycle()
-    val pending by viewModel.pendingUpdates.collectAsStateWithLifecycle()
+    val updates by viewModel.allUpdates.collectAsStateWithLifecycle()
     val checking by viewModel.checking.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val hasUpdates = today.isNotEmpty() || pending.isNotEmpty()
+    val hasUpdates = updates.isNotEmpty()
     // 手动检测的结果反馈：点「重新检查」后等 checking 由 true → false 再提示完成
     var awaitCheckFeedback by remember { mutableStateOf(false) }
+    // 「全部标记已读」二次确认弹窗
+    var showMarkAllConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(checking) {
         if (awaitCheckFeedback && !checking) {
             awaitCheckFeedback = false
@@ -172,14 +174,8 @@ fun UpdateScreen(
                                 title = "全部标记已读",
                                 summary = "把当前所有更新标记为已看",
                                 enabled = hasUpdates,
-                                onClick = {
-                                    viewModel.markAllRead()
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "已全部标记为已看",
-                                        android.widget.Toast.LENGTH_SHORT,
-                                    ).show()
-                                },
+                                // 批量操作会清空整个「攒着未看」列表：先二次确认，避免误触
+                                onClick = { showMarkAllConfirm = true },
                             )
                             ArrowPreference(
                                 title = "配置更新提醒",
@@ -189,24 +185,12 @@ fun UpdateScreen(
                         }
                     }
 
-                    // 每个板块整体一张大卡片（与设置页一致的连体列表）：标题在卡片内，
-                    // 条目之间用分隔线相连，点击仅显示按压蒙层、不做缩放
-                    if (today.isNotEmpty()) {
+                    // 单个板块（今日/往日更新合并）：整张卡片，标题在卡片内，条目直接连体排列
+                    if (updates.isNotEmpty()) {
                         item {
                             UpdateSectionCard(
-                                title = "今日更新",
-                                items = today,
-                                onPlay = { play(it) },
-                                onMarkRead = { viewModel.markRead(it.favorite.videoId) },
-                            )
-                        }
-                    }
-
-                    if (pending.isNotEmpty()) {
-                        item {
-                            UpdateSectionCard(
-                                title = "待看更新",
-                                items = pending,
+                                title = "攒着未看",
+                                items = updates,
                                 onPlay = { play(it) },
                                 onMarkRead = { viewModel.markRead(it.favorite.videoId) },
                             )
@@ -215,7 +199,7 @@ fun UpdateScreen(
 
             }
             // 无更新时在列表上层居中显示空态（顶部操作卡片仍可点击）
-            if (today.isEmpty() && pending.isEmpty()) {
+            if (updates.isEmpty()) {
                 if (checking) {
                     Box(
                         modifier = Modifier
@@ -244,6 +228,28 @@ fun UpdateScreen(
             }
         }
     }
+
+    // 「全部标记已读」二次确认：批量清空「攒着未看」，避免误触
+    MiuixConfirmDialog(
+        show = showMarkAllConfirm,
+        title = "全部标记已读",
+        content = if (hasUpdates) {
+            "把攒着的 ${updates.size} 部更新全部标记为已看？标记后列表会清空。"
+        } else {
+            "当前没有攒着的更新。"
+        },
+        confirmText = "标记已读",
+        onConfirm = {
+            viewModel.markAllRead()
+            showMarkAllConfirm = false
+            android.widget.Toast.makeText(
+                context,
+                "已全部标记为已看",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        },
+        onDismiss = { showMarkAllConfirm = false },
+    )
 }
 
 /**

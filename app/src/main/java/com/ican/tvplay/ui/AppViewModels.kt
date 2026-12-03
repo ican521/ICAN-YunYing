@@ -449,21 +449,11 @@ class UpdatesViewModel(container: AppContainer) : ViewModel() {
     private val _checking = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = _checking.asStateFlow()
 
-    /** 全部有更新待看的收藏（今日更新 + 以前已更新未看） */
+    /** 全部有更新待看的收藏（「攒着未看」唯一数据源：今日/往日更新已合并为一个板块） */
     val allUpdates: StateFlow<List<com.ican.tvplay.data.FavoriteUpdateItem>> =
         combine(favoriteDao.observeAll(), historyDao.observeAll()) { favorites, histories ->
             com.ican.tvplay.data.FavoriteUpdates.compute(favorites, histories)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** 今日更新（lastUpdatedAt 落在今天且仍有未看集） */
-    val todayUpdates: StateFlow<List<com.ican.tvplay.data.FavoriteUpdateItem>> = allUpdates
-        .map { list -> list.filter { it.updatedToday } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** 以前更新过但仍未看的 */
-    val pendingUpdates: StateFlow<List<com.ican.tvplay.data.FavoriteUpdateItem>> = allUpdates
-        .map { list -> list.filterNot { it.updatedToday } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** 全部收藏（配置每周更新日使用） */
     val scheduleFavorites: StateFlow<List<com.ican.tvplay.data.local.FavoriteEntity>> =
