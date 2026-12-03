@@ -446,59 +446,63 @@ class SettingsRepository(context: Context) {
         _syncMode.value = mode
     }
 
-    // ---- 追番更新提醒 ----
+    // ---- 追剧更新检测 ----
 
-    /** 启动时自动检测收藏剧集是否更新（默认开启） */
-    private val _favoriteUpdateCheckEnabled =
-        MutableStateFlow(prefs.getBoolean(KEY_FAVORITE_UPDATE_CHECK, true))
-    val favoriteUpdateCheckEnabled: StateFlow<Boolean> = _favoriteUpdateCheckEnabled.asStateFlow()
-
-    fun setFavoriteUpdateCheckEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_FAVORITE_UPDATE_CHECK, enabled).apply()
-        _favoriteUpdateCheckEnabled.value = enabled
-    }
-
-    /** 检测频率（小时；0 = 每次启动都检测），默认「每次启动」 */
-    private val _favoriteUpdateIntervalHours = MutableStateFlow(
+    /**
+     * 检测周期（[PERIOD_EACH_LAUNCH] = 每次启动，[PERIOD_DAILY] = 每天自然日一次，
+     * [PERIOD_WEEKLY] = 每周自然周一次），默认「每次启动」。
+     * 旧版是按小时节流（0 / 6 / 24）：一次性迁移为 0→每次启动，其余→每天。
+     */
+    private val _favoriteUpdatePeriod = MutableStateFlow(
         run {
-            // 旧版本默认 6 小时，已安装设备里存的是 6：一次性迁移为新的默认值 0（每次启动），
-            // 用户之后仍可手动改回 6/24 小时
-            if (!prefs.getBoolean(KEY_FAVORITE_UPDATE_INTERVAL_MIGRATED, false)) {
-                if (prefs.getInt(KEY_FAVORITE_UPDATE_INTERVAL, 0) == 6) {
-                    prefs.edit().putInt(KEY_FAVORITE_UPDATE_INTERVAL, 0).apply()
-                }
-                prefs.edit().putBoolean(KEY_FAVORITE_UPDATE_INTERVAL_MIGRATED, true).apply()
+            if (!prefs.getBoolean(KEY_FAVORITE_UPDATE_PERIOD_MIGRATED, false)) {
+                val legacyHours = prefs.getInt(KEY_FAVORITE_UPDATE_INTERVAL, 0)
+                prefs.edit()
+                    .putInt(
+                        KEY_FAVORITE_UPDATE_PERIOD,
+                        if (legacyHours == 0) PERIOD_EACH_LAUNCH else PERIOD_DAILY,
+                    )
+                    .putBoolean(KEY_FAVORITE_UPDATE_PERIOD_MIGRATED, true)
+                    .apply()
             }
-            prefs.getInt(KEY_FAVORITE_UPDATE_INTERVAL, 0)
+            prefs.getInt(KEY_FAVORITE_UPDATE_PERIOD, PERIOD_EACH_LAUNCH)
         },
     )
-    val favoriteUpdateIntervalHours: StateFlow<Int> = _favoriteUpdateIntervalHours.asStateFlow()
+    val favoriteUpdatePeriod: StateFlow<Int> = _favoriteUpdatePeriod.asStateFlow()
 
-    fun setFavoriteUpdateIntervalHours(hours: Int) {
-        prefs.edit().putInt(KEY_FAVORITE_UPDATE_INTERVAL, hours).apply()
-        _favoriteUpdateIntervalHours.value = hours
+    fun setFavoriteUpdatePeriod(period: Int) {
+        prefs.edit().putInt(KEY_FAVORITE_UPDATE_PERIOD, period).apply()
+        _favoriteUpdatePeriod.value = period
     }
 
-    /** 当天有更新时启动自动弹出面板（默认开启） */
-    private val _favoriteUpdateStartupPopup =
-        MutableStateFlow(prefs.getBoolean(KEY_FAVORITE_UPDATE_POPUP, true))
-    val favoriteUpdateStartupPopup: StateFlow<Boolean> = _favoriteUpdateStartupPopup.asStateFlow()
-
-    fun setFavoriteUpdateStartupPopup(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_FAVORITE_UPDATE_POPUP, enabled).apply()
-        _favoriteUpdateStartupPopup.value = enabled
-    }
-
-    /** 弹窗频率：true = 每次启动都弹，false = 每天只弹一次（默认每次启动） */
-    private val _favoriteUpdatePopupEveryLaunch = MutableStateFlow(
-        prefs.getBoolean(KEY_FAVORITE_UPDATE_POPUP_EVERY_LAUNCH, true),
+    /**
+     * 更新弹窗频率（[POPUP_OFF] = 关闭，[POPUP_DAILY] = 当天只弹一次，
+     * [POPUP_EACH_LAUNCH] = 每次启动都弹），默认「每次启动」。
+     * 旧版是「开关 + 每次启动/每天一次」两个键：一次性迁移到单一下拉。
+     */
+    private val _favoriteUpdatePopupMode = MutableStateFlow(
+        run {
+            if (!prefs.getBoolean(KEY_FAVORITE_UPDATE_POPUP_MODE_MIGRATED, false)) {
+                val enabled = prefs.getBoolean(KEY_FAVORITE_UPDATE_POPUP, true)
+                val everyLaunch = prefs.getBoolean(KEY_FAVORITE_UPDATE_POPUP_EVERY_LAUNCH, true)
+                val mode = when {
+                    !enabled -> POPUP_OFF
+                    everyLaunch -> POPUP_EACH_LAUNCH
+                    else -> POPUP_DAILY
+                }
+                prefs.edit()
+                    .putInt(KEY_FAVORITE_UPDATE_POPUP_MODE, mode)
+                    .putBoolean(KEY_FAVORITE_UPDATE_POPUP_MODE_MIGRATED, true)
+                    .apply()
+            }
+            prefs.getInt(KEY_FAVORITE_UPDATE_POPUP_MODE, POPUP_EACH_LAUNCH)
+        },
     )
-    val favoriteUpdatePopupEveryLaunch: StateFlow<Boolean> =
-        _favoriteUpdatePopupEveryLaunch.asStateFlow()
+    val favoriteUpdatePopupMode: StateFlow<Int> = _favoriteUpdatePopupMode.asStateFlow()
 
-    fun setFavoriteUpdatePopupEveryLaunch(everyLaunch: Boolean) {
-        prefs.edit().putBoolean(KEY_FAVORITE_UPDATE_POPUP_EVERY_LAUNCH, everyLaunch).apply()
-        _favoriteUpdatePopupEveryLaunch.value = everyLaunch
+    fun setFavoriteUpdatePopupMode(mode: Int) {
+        prefs.edit().putInt(KEY_FAVORITE_UPDATE_POPUP_MODE, mode).apply()
+        _favoriteUpdatePopupMode.value = mode
     }
 
     /** 最近一次弹窗日期（yyyy-MM-dd），用于「每天只弹一次」；普通读写即可 */
@@ -622,11 +626,9 @@ class SettingsRepository(context: Context) {
             .coerceIn(SUBTITLE_MIN_POSITION, SUBTITLE_MAX_POSITION)
         _subtitleStyle.value = readSubtitleStyle()
         _syncMode.value = prefs.getInt(KEY_SYNC_MODE, 0)
-        _favoriteUpdateCheckEnabled.value = prefs.getBoolean(KEY_FAVORITE_UPDATE_CHECK, true)
-        _favoriteUpdateIntervalHours.value = prefs.getInt(KEY_FAVORITE_UPDATE_INTERVAL, 0)
-        _favoriteUpdateStartupPopup.value = prefs.getBoolean(KEY_FAVORITE_UPDATE_POPUP, true)
-        _favoriteUpdatePopupEveryLaunch.value =
-            prefs.getBoolean(KEY_FAVORITE_UPDATE_POPUP_EVERY_LAUNCH, true)
+        _favoriteUpdatePeriod.value = prefs.getInt(KEY_FAVORITE_UPDATE_PERIOD, PERIOD_EACH_LAUNCH)
+        _favoriteUpdatePopupMode.value =
+            prefs.getInt(KEY_FAVORITE_UPDATE_POPUP_MODE, POPUP_EACH_LAUNCH)
         _searchHistory.value = runCatching {
             decodeSearchHistory(prefs.getString(KEY_SEARCH_HISTORY, null))
         }.getOrDefault(emptyList())
@@ -681,13 +683,38 @@ class SettingsRepository(context: Context) {
         /** 首页宽卡（4:3）列数覆盖（竖屏；缺省 = 默认） */
         const val KEY_WIDE_COLUMNS_PORTRAIT = "home_wide_columns_port"
         const val KEY_SYNC_MODE = "sync_mode"
+        // 追剧更新检测周期：0 每次启动 / 1 每天 / 2 每周（自然周，周一 0 点起）
+        const val KEY_FAVORITE_UPDATE_PERIOD = "favorite_update_period"
+        const val KEY_FAVORITE_UPDATE_PERIOD_MIGRATED = "favorite_update_period_migrated"
+        // 更新弹窗频率：0 关闭 / 1 每天一次 / 2 每次启动
+        const val KEY_FAVORITE_UPDATE_POPUP_MODE = "favorite_update_popup_mode"
+        const val KEY_FAVORITE_UPDATE_POPUP_MODE_MIGRATED = "favorite_update_popup_mode_migrated"
+        // 旧版键：只用于迁移，不再读写
         const val KEY_FAVORITE_UPDATE_CHECK = "favorite_update_check"
         const val KEY_FAVORITE_UPDATE_INTERVAL = "favorite_update_interval"
-        const val KEY_FAVORITE_UPDATE_INTERVAL_MIGRATED = "favorite_update_interval_migrated"
         const val KEY_FAVORITE_UPDATE_POPUP = "favorite_update_popup"
         const val KEY_FAVORITE_UPDATE_POPUP_EVERY_LAUNCH = "favorite_update_popup_every_launch"
         const val KEY_FAVORITE_UPDATE_POPUP_DATE = "favorite_update_popup_date"
         const val KEY_FAVORITE_UPDATE_LAST_CHECK = "favorite_update_last_check"
+
+        /** 检测周期：每次启动 */
+        const val PERIOD_EACH_LAUNCH = 0
+
+        /** 检测周期：每天（同一自然日只检测一次） */
+        const val PERIOD_DAILY = 1
+
+        /** 检测周期：每周（同一自然周只检测一次） */
+        const val PERIOD_WEEKLY = 2
+
+        /** 更新弹窗：关闭 */
+        const val POPUP_OFF = 0
+
+        /** 更新弹窗：每天一次 */
+        const val POPUP_DAILY = 1
+
+        /** 更新弹窗：每次启动 */
+        const val POPUP_EACH_LAUNCH = 2
+
         const val KEY_SEARCH_HISTORY = "search_history"
         const val KEY_HOT = "hot"
         const val MAX_SEARCH_HISTORY = 10

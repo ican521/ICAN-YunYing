@@ -149,7 +149,6 @@ class FavoriteUpdateChecker(
         delayMs: Long = 15_000L,
         skipWithinMs: Long = 5 * 60_000L,
     ) {
-        if (!settings.favoriteUpdateCheckEnabled.value) return
         if (isRunning()) return
         resumeScope.launch {
             delay(delayMs)
@@ -170,7 +169,6 @@ class FavoriteUpdateChecker(
         onItemUpdated: (suspend () -> Unit)? = null,
         onProgress: ((done: Int, total: Int) -> Unit)? = null,
     ): Int = withContext(Dispatchers.IO) {
-        if (!settings.favoriteUpdateCheckEnabled.value) return@withContext 0
         val configUrl = settings.configUrl.value
         if (configUrl.isBlank()) return@withContext 0
 
@@ -182,19 +180,23 @@ class FavoriteUpdateChecker(
         }
 
         val now = System.currentTimeMillis()
-        val intervalMs = settings.favoriteUpdateIntervalHours.value * 60L * 60L * 1000L
         val allFavorites = favoriteDao.getAll()
         if (allFavorites.isEmpty()) {
             settings.setFavoriteUpdateLastCheckAt(now)
             return@withContext 0
         }
-        // 按单部剧节流（interval=0 = 每次启动都检测）：
-        // 检测被取消（用户拉详情）或中途失败时，已经查过的剧不会在下次启动被重复拉一遍。
-        val effectiveInterval = maxOf(intervalMs, skipCheckedWithinMs)
-        val favorites = if (force || effectiveInterval <= 0L) {
+        // 周期节流：每次启动 = 不节流；每天 / 每周 = 同一自然日 / 自然周内查过的不再重复拉。
+        // 按单部剧节流（不是全局），检测被取消或中途失败时，已查过的剧下次启动不重复拉。
+        val periodStart = currentPeriodStart(settings.favoriteUpdatePeriod.value)
+        val effectiveInterval = skipCheckedWithinMs
+        val favorites = if (force || periodStart <= 0L) {
             allFavorites
         } else {
-            allFavorites.filter { it.lastCheckedAt <= 0L || now - it.lastCheckedAt >= effectiveInterval }
+            allFavorites.filter {
+                it.lastCheckedAt <= 0L ||
+                    it.lastCheckedAt < periodStart ||
+                    (effectiveInterval > 0L && now - it.lastCheckedAt >= effectiveInterval)
+            }
         }
         if (favorites.isEmpty()) return@withContext 0
 
@@ -244,6 +246,26 @@ class FavoriteUpdateChecker(
         settings.setFavoriteUpdateLastCheckAt(System.currentTimeMillis())
         Log.d(TAG, "check done sites=${bySite.size} favorites=${favorites.size} increased=$increased")
         increased
+    }
+
+    /**
+     * 当前检测周期的起点（毫秒）：每次启动返回 0（不节流）；
+     * 每天返回今天 00:00；每周返回本周一 00:00（自然周，周日算上一周的末尾）。
+     */
+    private fun currentPeriodStart(period: Int): Long {
+        if (period != SettingsRepository.PERIOD_DAILY && period != SettingsRepository.PERIOD_WEEKLY) {
+            return 0L
+        }
+        val cal = java.util.Calendar.getInstance()
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        cal.set(java.util.Calendar.MINUTE, 0)
+        cal.set(java.util.Calendar.SECOND, 0)
+        cal.set(java.util.Calendar.MILLISECOND, 0)
+        if (period == SettingsRepository.PERIOD_DAILY) return cal.timeInMillis
+        // Calendar.DAY_OF_WEEK：周日 = 1，周一 = 2 … 周六 = 7
+        val daysFromMonday = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+        cal.add(java.util.Calendar.DAY_OF_MONTH, -daysFromMonday)
+        return cal.timeInMillis
     }
 
     /**

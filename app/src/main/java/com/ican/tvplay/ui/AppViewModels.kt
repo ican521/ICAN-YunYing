@@ -3,6 +3,7 @@ package com.ican.tvplay.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ican.tvplay.data.AppContainer
+import com.ican.tvplay.data.SettingsRepository
 import com.ican.tvplay.data.ThemeMode
 import com.ican.tvplay.data.local.FavoriteEntity
 import com.ican.tvplay.data.local.HistoryEntity
@@ -547,25 +548,24 @@ class UpdatesViewModel(container: AppContainer) : ViewModel() {
 
     /**
      * 启动提醒：按用户为收藏配置的「每周更新时间」筛出今天会更新的剧，
-     * 与站源集数检测无关；追更检测照常后台跑，只用于追番更新页。
-     * 只有「今天有配置的更新且今天还没弹过」才返回非空列表；空列表 = 不弹面板。
+     * 与站源集数检测无关；追剧更新检测照常后台跑，只用于追番更新页。
+     * 更新弹窗频率：0 关闭 / 1 每天一次 / 2 每次启动；空列表 = 不弹面板。
      */
     suspend fun startupTodayUpdates(): List<com.ican.tvplay.data.FavoriteUpdateItem> {
         val today = com.ican.tvplay.data.FavoriteUpdates.todayKey()
-        // 本次启动是否允许弹窗：开关打开，且（每次启动 或 今天还没弹过）
-        val allowPopup = settings.favoriteUpdateStartupPopup.value &&
-            (settings.favoriteUpdatePopupEveryLaunch.value ||
+        // 本次启动是否允许弹窗：关闭不弹；每天 = 当天还没弹过；每次启动 = 都弹
+        val popupMode = settings.favoriteUpdatePopupMode.value
+        val allowPopup = popupMode != SettingsRepository.POPUP_OFF &&
+            (popupMode == SettingsRepository.POPUP_EACH_LAUNCH ||
                 settings.favoriteUpdatePopupDate() != today)
-        if (settings.favoriteUpdateCheckEnabled.value) {
-            viewModelScope.launch {
-                // 冷启动延迟 60s 再跑追番检测：让出启动后的网络给首页与用户首次详情；
-                // 到时若仍在播放页（播放会话存活），每 15s 复查，退出播放后再跑，不与播放抢带宽
-                kotlinx.coroutines.delay(60_000)
-                while (com.ican.tvplay.player.core.Players.hasActivePlayback) {
-                    kotlinx.coroutines.delay(15_000)
-                }
-                runCatching { checker.check(force = false) }
+        viewModelScope.launch {
+            // 冷启动延迟 60s 再跑追剧更新检测：让出启动后的网络给首页与用户首次详情；
+            // 到时若仍在播放页（播放会话存活），每 15s 复查，退出播放后再跑，不与播放抢带宽
+            kotlinx.coroutines.delay(60_000)
+            while (com.ican.tvplay.player.core.Players.hasActivePlayback) {
+                kotlinx.coroutines.delay(15_000)
             }
+            runCatching { checker.check(force = false) }
         }
         val items = if (allowPopup) computeTodayScheduleItems() else emptyList()
         _startupPopupItems.value = items
@@ -638,10 +638,8 @@ class SettingsViewModel(container: AppContainer) : ViewModel() {
     val playerAacFirst: StateFlow<Boolean> = settings.playerAacFirst
     val playerTunnel: StateFlow<Boolean> = settings.playerTunnel
     val configUrl: StateFlow<String> = settings.configUrl
-    val favoriteUpdateCheckEnabled: StateFlow<Boolean> = settings.favoriteUpdateCheckEnabled
-    val favoriteUpdateIntervalHours: StateFlow<Int> = settings.favoriteUpdateIntervalHours
-    val favoriteUpdateStartupPopup: StateFlow<Boolean> = settings.favoriteUpdateStartupPopup
-    val favoriteUpdatePopupEveryLaunch: StateFlow<Boolean> = settings.favoriteUpdatePopupEveryLaunch
+    val favoriteUpdatePeriod: StateFlow<Int> = settings.favoriteUpdatePeriod
+    val favoriteUpdatePopupMode: StateFlow<Int> = settings.favoriteUpdatePopupMode
 
     /** 当前站源名；未加载成功时为「未配置」 */
     val siteName: StateFlow<String> = videoRepository.currentSite
@@ -667,13 +665,8 @@ class SettingsViewModel(container: AppContainer) : ViewModel() {
     fun setPlayerRender(render: String) = settings.setPlayerRender(render)
     fun setPlayerAacFirst(enabled: Boolean) = settings.setPlayerAacFirst(enabled)
     fun setPlayerTunnel(enabled: Boolean) = settings.setPlayerTunnel(enabled)
-    fun setFavoriteUpdateCheckEnabled(enabled: Boolean) =
-        settings.setFavoriteUpdateCheckEnabled(enabled)
-    fun setFavoriteUpdateIntervalHours(hours: Int) = settings.setFavoriteUpdateIntervalHours(hours)
-    fun setFavoriteUpdateStartupPopup(enabled: Boolean) =
-        settings.setFavoriteUpdateStartupPopup(enabled)
-    fun setFavoriteUpdatePopupEveryLaunch(everyLaunch: Boolean) =
-        settings.setFavoriteUpdatePopupEveryLaunch(everyLaunch)
+    fun setFavoriteUpdatePeriod(period: Int) = settings.setFavoriteUpdatePeriod(period)
+    fun setFavoriteUpdatePopupMode(mode: Int) = settings.setFavoriteUpdatePopupMode(mode)
 
     /** 保存配置 URL 后立即重新拉取站点与分类；分类视频按需加载，不再全量预热 */
     fun setConfigUrl(url: String) {

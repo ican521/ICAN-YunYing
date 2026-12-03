@@ -92,11 +92,8 @@ fun SettingsScreen(
     val viewModel = appViewModel { SettingsViewModel(this) }
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val themeColor by viewModel.themeColor.collectAsStateWithLifecycle()
-    val favoriteUpdateCheckEnabled by viewModel.favoriteUpdateCheckEnabled.collectAsStateWithLifecycle()
-    val favoriteUpdateIntervalHours by viewModel.favoriteUpdateIntervalHours.collectAsStateWithLifecycle()
-    val favoriteUpdateStartupPopup by viewModel.favoriteUpdateStartupPopup.collectAsStateWithLifecycle()
-    val favoriteUpdatePopupEveryLaunch by
-        viewModel.favoriteUpdatePopupEveryLaunch.collectAsStateWithLifecycle()
+    val favoriteUpdatePeriod by viewModel.favoriteUpdatePeriod.collectAsStateWithLifecycle()
+    val favoriteUpdatePopupMode by viewModel.favoriteUpdatePopupMode.collectAsStateWithLifecycle()
     val homeLayoutSize by viewModel.homeLayoutSize.collectAsStateWithLifecycle()
     // 首页列数自定义（null = 默认自动）：横屏 / 竖屏各自一套
     val posterColumnsLand by viewModel.posterColumnsLandscape.collectAsStateWithLifecycle()
@@ -299,45 +296,25 @@ fun SettingsScreen(
 
         item {
         Card(modifier = Modifier.fillMaxWidth()) {
-            SwitchPreference(
-                title = "追番更新提醒",
-                summary = "启动时检测收藏剧集的最新集数，有更新时在收藏页提示",
-                checked = favoriteUpdateCheckEnabled,
-                onCheckedChange = { viewModel.setFavoriteUpdateCheckEnabled(it) },
-            )
+            // 追剧更新检测：查收藏剧集所有线路里的最新集号，判断是否还有没看到的最新一集
             OverlayDropdownPreference(
-                title = "检测频率",
-                summary = "控制启动时多久检测一次",
-                items = listOf("每次启动", "6 小时", "24 小时"),
-                selectedIndex = when (favoriteUpdateIntervalHours) {
-                    0 -> 0
-                    24 -> 2
-                    else -> 1
-                },
+                title = "追剧更新检测",
+                summary = "检测收藏剧集是否还有没看到的最新一集",
+                items = listOf("每次启动", "每天", "每周"),
+                selectedIndex = favoriteUpdatePeriod.coerceIn(0, 2),
                 onSelectedIndexChange = { index ->
-                    viewModel.setFavoriteUpdateIntervalHours(
-                        when (index) {
-                            0 -> 0
-                            2 -> 24
-                            else -> 6
-                        },
-                    )
+                    viewModel.setFavoriteUpdatePeriod(index)
                 },
             )
+            // 更新弹窗：内容来自「追番更新」里为每部剧设置的周几，只在当天弹；这里控制频率
             OverlayDropdownPreference(
-                title = "弹窗频率",
-                summary = "控制打开 APP 时更新面板弹出的频率",
-                items = listOf("每次启动", "每天一次"),
-                selectedIndex = if (favoriteUpdatePopupEveryLaunch) 0 else 1,
+                title = "更新弹窗",
+                summary = "追番里设置了周几更新的剧，到那天按这里的频率弹出提醒",
+                items = listOf("关闭", "每天", "每次启动"),
+                selectedIndex = favoriteUpdatePopupMode.coerceIn(0, 2),
                 onSelectedIndexChange = { index ->
-                    viewModel.setFavoriteUpdatePopupEveryLaunch(index == 0)
+                    viewModel.setFavoriteUpdatePopupMode(index)
                 },
-            )
-            SwitchPreference(
-                title = "启动自动弹窗",
-                summary = "打开 APP 时自动弹出更新面板",
-                checked = favoriteUpdateStartupPopup,
-                onCheckedChange = { viewModel.setFavoriteUpdateStartupPopup(it) },
             )
         }
         }
