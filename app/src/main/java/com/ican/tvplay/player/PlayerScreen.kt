@@ -3154,10 +3154,9 @@ private fun FavoriteButton(v: Video) {
                                     favSiteKey,
                                 )
                             }
-                            // 追更基线：以收藏时的总集数为已看基线，避免「刚收藏就提示更新」
-                            // 与播放页「更新至第 x 集」口径一致：取首条线路的集数
-                            val episodeCount = v.playSources.firstOrNull()?.episodes?.size
-                                ?: v.episodes.size
+                            // 追更基线：以收藏时站源最新集号为基线，避免「刚收藏就提示更新」
+                            // 口径：解析所有线路的集标题取最大集号（不是条目数，也不是首条线路）
+                            val episodeCount = com.ican.tvplay.data.EpisodeNumber.latest(v)
                             val now = System.currentTimeMillis()
                             container.favoriteDao.upsert(
                                 FavoriteEntity(

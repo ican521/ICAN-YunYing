@@ -42,9 +42,10 @@ data class FavoriteUpdateItem(
 object FavoriteUpdates {
 
     /**
-     * 由收藏表计算「攒着未看」列表：站源总集数比「已看到集数」多就算一条。
-     * 「已看到集数」= 历史记录里的当前播放集 + 1（没有历史 = 一集没看）；
-     * 看到最新一集（seen >= total）就不再出现在列表里，不依赖任何手动「已看」标记。
+     * 由收藏表计算「攒着未看」列表：站源最新集号比「已看到集号」大就算一条。
+     * 两个集号都取自集标题文字（见 [EpisodeNumber]），不比较条目数量：
+     * 「已看到集号」优先解析历史里存的那一集标题，解析不出才退回播放序号 + 1；
+     * 看到最新一集（seen >= latest）就不再出现在列表里，不依赖任何手动「已看」标记。
      */
     fun compute(
         favorites: List<FavoriteEntity>,
@@ -53,16 +54,18 @@ object FavoriteUpdates {
     ): List<FavoriteUpdateItem> {
         val historyById = histories.associateBy { it.videoId }
         return favorites.mapNotNull { favorite ->
-            val total = favorite.episodeCount
-            if (total <= 0) return@mapNotNull null
+            val latest = favorite.episodeCount
+            if (latest <= 0) return@mapNotNull null
             val history = historyById[favorite.videoId]
-            val seen = ((history?.episodeIndex ?: -1) + 1).coerceIn(0, total)
-            if (seen >= total) return@mapNotNull null
+            val seen = history?.let { h ->
+                EpisodeNumber.parse(h.episodeTitle) ?: (h.episodeIndex + 1)
+            }?.coerceIn(0, latest) ?: 0
+            if (seen >= latest) return@mapNotNull null
             FavoriteUpdateItem(
                 favorite = favorite,
                 history = history,
-                totalEpisodes = total,
-                resumeIndex = history?.episodeIndex?.coerceIn(0, total - 1) ?: 0,
+                totalEpisodes = latest,
+                resumeIndex = history?.episodeIndex?.coerceIn(0, latest - 1) ?: 0,
                 updatedToday = isSameDay(favorite.lastUpdatedAt, now),
             )
         }.sortedWith(
@@ -288,12 +291,11 @@ class FavoriteUpdateChecker(
         apiClient.detailBatch(site, ids)
     }
 
-    /** 详情条目的集数（首条线路，与播放页「更新至第 x 集」口径一致）；无法解析返回 0 */
+    /** 详情条目的最新集号：解析所有线路的集标题取最大值，解析不出才退回条目数；无法解析返回 0 */
     private fun episodeCountOf(item: VodItem): Int {
         val video = with(VodParse) { item.toVideo(withEpisodes = true) }
         if (video.playSources.isEmpty() && video.episodes.isEmpty()) return 0
-        return video.playSources.firstOrNull()?.episodes?.size
-            ?: video.episodes.size
+        return EpisodeNumber.latest(video)
     }
 
     /** 写回检测结果；返回是否「集数增加（算一次更新）」 */
