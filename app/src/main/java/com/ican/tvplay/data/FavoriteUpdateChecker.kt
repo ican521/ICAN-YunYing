@@ -124,9 +124,6 @@ class FavoriteUpdateChecker(
 ) {
 
     companion object {
-        /** 手动「重新检查」的结果缓存窗口：这之内点过就用上轮结果，不再打站源 */
-        private const val MANUAL_CACHE_TTL_MS = 3 * 60_000L
-
         /** 整轮检测时间预算：到点就收工，剩余剧留给下一轮，避免用户无限等 */
         private const val CHECK_BUDGET_MS = 60_000L
 
@@ -246,15 +243,6 @@ class FavoriteUpdateChecker(
             periodic.filter { (blockedUntil[it.videoId] ?: 0L) <= now }
         }
         if (favorites.isEmpty()) return@withContext 0
-
-        // 手动重检的结果缓存：刚查过就复用上轮结果，点一下立即出结果
-        if (force) {
-            val lastCheckAt = settings.favoriteUpdateLastCheckAt()
-            if (lastCheckAt > 0L && now - lastCheckAt < MANUAL_CACHE_TTL_MS) {
-                Log.d(TAG, "manual check reused cache age=${now - lastCheckAt}ms")
-                return@withContext 0
-            }
-        }
 
         // 优先级：今天/昨天该更新的排前面，其次按最近更新倒序，时间预算不够时先保证这批
         val today = FavoriteUpdates.todayWeekday(now)
