@@ -1608,9 +1608,13 @@ fun PlayerScreen(
                 val screenW = maxWidth
                 val screenH = maxHeight
                 val topInset = rememberStatusBarTopDp()
+                // 小窗被两指缩到极小时，「预览区高度上限」可能低于 150dp（实测 138.67dp），
+                // coerceIn 的下限大于上限会直接抛 IllegalArgumentException 闪退：
+                // 先夹住上限，再把下限压到上限以内（窗极小的时候按可用高度取满）。
+                val previewMaxH = ((screenH - topInset) / 2f).coerceAtLeast(0.dp)
                 val previewH = with(density) {
                     (screenW.toPx() * (1f / Players.DEFAULT_VIDEO_ASPECT_RATIO)).toDp()
-                }.coerceIn(150.dp, (screenH - topInset) / 2f)
+                }.coerceIn(minOf(150.dp, previewMaxH), previewMaxH)
                 Column(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
@@ -1700,9 +1704,11 @@ fun PlayerScreen(
         // 取 min/max 后两种方向算出的目标恒等，转屏不再触发这段高度动画。
         val portraitW = minOf(screenW, screenH)
         val portraitH = maxOf(screenW, screenH)
+        // 同 previewH：超小窗时 150dp 下限会大于「可用高度一半」的上限，coerceIn 直接崩，先压住上限
+        val portraitPreviewMaxH = ((portraitH - statusBarTop) / 2f).coerceAtLeast(0.dp)
         val portraitPreviewTargetH = with(density) {
             (portraitW.toPx() * (1f / videoRatio)).toDp()
-        }.coerceIn(150.dp, (portraitH - statusBarTop) / 2f)
+        }.coerceIn(minOf(150.dp, portraitPreviewMaxH), portraitPreviewMaxH)
 
         // 横屏小窗↔全屏放大/缩回过渡：宽/高/顶部偏移连续插值，
         // PlayerView 全程不重建，只有画面在放大，不挂任何控制层
