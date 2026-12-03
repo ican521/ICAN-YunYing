@@ -87,6 +87,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -4825,18 +4826,21 @@ private fun EpisodeSideSheet(
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val configuration = LocalConfiguration.current
-    // fongmi getWidth()：minWidth=200dp，逐项取最长文本宽，上限为屏宽 1/2（1/3 会在平板横屏截断长集名）。
-    // 文本宽需另加按钮水平内边距 24dp（左右各 12dp）+ 面板水平边距 32dp（dialogContentMargin 左右各 16dp），
-    // 否则实际可用显示宽比测量值少 ~56dp，中短集名仍会被截断。
-    // 测量样式必须与渲染一致：选中项是 SemiBold，行内文本还继承 LocalTextStyle（含字距），
-    // 只按 Normal 14sp 量会偏窄，标题仍被 Ellipsis 截掉；再加 8dp 余量吸收像素取整误差。
+    // fongmi getWidth()：minWidth=200dp，逐项取最长文本宽；上限取「面板能占到的最大宽」
+    // （屏宽减去左右内容边距），不再限死屏宽一半，长集名也不会被面板宽度卡断。
+    // 文本宽需另加按钮水平内边距 24dp（左右各 12dp）+ 面板水平边距 32dp（dialogContentMargin 左右各 16dp）。
+    // 关键：列表项改用 BasicText 并直接吃这里的 measureStyles，测量与渲染是同一个 TextStyle
+    // 对象（tv-material3 的 Text 有自己的一套默认排版，和 material3.LocalTextStyle 不同源，
+    // 各量各的会差出几个字符，表现就是标题末尾被省略号吃掉）。
     val baseStyle = LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp))
     val measureStyles = remember(baseStyle) {
         listOf(baseStyle, baseStyle.copy(fontWeight = FontWeight.SemiBold))
     }
     val panelWidth = remember(episodes, configuration, measureStyles) {
         val minPx = with(density) { 200.dp.toPx() }
-        val maxPx = with(density) { configuration.screenWidthDp.dp.toPx() / 2f }
+        val maxPx = with(density) {
+            (configuration.screenWidthDp.dp - Spacing.dialogContentMargin * 2).toPx()
+        }
         val paddingPx = with(density) { (24.dp + Spacing.dialogContentMargin * 2 + 8.dp).toPx() }
         var w = minPx
         episodes.forEach { ep ->
@@ -4960,13 +4964,15 @@ private fun EpisodeSideSheet(
                                 ) { onSelect(idx); dismissWithAnim() }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
-                            Text(
+                            // 用 BasicText + 显式 style：与 panelWidth 的测量共用同一个 TextStyle，
+                            // 避免主题默认排版与测量样式不一致导致标题被省略号截断
+                            BasicText(
                                 text = ep.title,
-                                fontSize = 14.sp,
-                                // 选中 primary 文字；未选中 onSurfaceVariantSummary
-                                color = if (selected) MiuixTheme.colorScheme.primary
-                                else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                fontWeight = if (selected) FontWeight.SemiBold else null,
+                                style = measureStyles[if (selected) 1 else 0].copy(
+                                    // 选中 primary 文字；未选中 onSurfaceVariantSummary
+                                    color = if (selected) MiuixTheme.colorScheme.primary
+                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
