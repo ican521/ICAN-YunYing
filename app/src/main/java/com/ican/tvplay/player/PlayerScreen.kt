@@ -884,6 +884,9 @@ fun PlayerScreen(
             )
         }
         if (v != null) {
+            // 详情已就绪（详情页/播放页已完整进入）：恢复刚才为让路而取消的追番检测。
+            // 延迟 15s 避开起播缓冲，5 分钟内已检测过的剧不重复拉；下次再进详情会重新让路再恢复
+            container.favoriteUpdateChecker.resumeAfterDetail()
             val history = savedHistory
             // 恢复上次所选线路：调用方未指定线路（搜索页等）或指定的线路在新详情中不存在时，
             // 用历史记录的 lineFlag 兜底；都没有才落回首条线路。

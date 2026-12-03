@@ -9,10 +9,15 @@ import com.ican.tvplay.data.remote.TvBoxSite
 import com.ican.tvplay.data.remote.VodApiClient
 import com.ican.tvplay.data.remote.VodItem
 import com.ican.tvplay.data.remote.VodParse
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -117,27 +122,59 @@ class FavoriteUpdateChecker(
 
     companion object {
         /** 在跑的检测任务：用户点开详情/播放时取消，详情优先（不与播放抢网络） */
-        @Volatile private var runningJob: kotlinx.coroutines.Job? = null
+        @Volatile private var runningJob: Job? = null
 
         fun cancelRunningCheck() {
             runningJob?.cancel()
             runningJob = null
         }
 
+        /** 是否有检测正在跑（供恢复调度避免重复开跑） */
+        fun isRunning(): Boolean = runningJob?.isActive == true
+    }
+
+    /** 恢复调度专用作用域：不随页面/ViewModel 销毁，检测被让路后延迟重跑 */
+    private val resumeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * 详情页/播放已经进入后，恢复刚才为让路而取消的追番检测：
+     * - 延迟 [delayMs] 再跑，避开详情渲染/起播缓冲的带宽峰值；
+     * - 跳过 [skipWithinMs] 内已经检测过的剧，上一轮跑完的不重复拉；
+     * - 期间再次进详情会再被 [cancelRunningCheck] 掐断，等下次详情就绪再恢复（不会叠加成多路）。
+     */
+    fun resumeAfterDetail(
+        delayMs: Long = 15_000L,
+        skipWithinMs: Long = 5 * 60_000L,
+    ) {
+        if (!settings.favoriteUpdateCheckEnabled.value) return
+        if (isRunning()) return
+        resumeScope.launch {
+            delay(delayMs)
+            runCatching { check(force = false, skipCheckedWithinMs = skipWithinMs) }
+        }
     }
 
     /**
      * 执行检测。返回本次检测到「集数增加」的剧集数量。
      * [force] = true 忽略频率节流（手动「重新检查」）。
+     * [skipCheckedWithinMs] 额外跳过最近这么长时间内检测过的剧（播放中恢复检测用）。
      * [onItemUpdated] 每检测到一部剧集数增加时回调一次，供调用方逐条刷新界面。
      */
     suspend fun check(
         force: Boolean = false,
+        skipCheckedWithinMs: Long = 0L,
         onItemUpdated: (suspend () -> Unit)? = null,
     ): Int = withContext(Dispatchers.IO) {
         if (!settings.favoriteUpdateCheckEnabled.value) return@withContext 0
         val configUrl = settings.configUrl.value
         if (configUrl.isBlank()) return@withContext 0
+
+        // 手动重检接管正在跑的检测，避免两路同时打站源；后台/恢复检测遇到已在跑的就不重复开
+        if (force) {
+            cancelRunningCheck()
+        } else if (isRunning()) {
+            return@withContext 0
+        }
 
         val now = System.currentTimeMillis()
         val intervalMs = settings.favoriteUpdateIntervalHours.value * 60L * 60L * 1000L
@@ -148,15 +185,16 @@ class FavoriteUpdateChecker(
         }
         // 按单部剧节流（interval=0 = 每次启动都检测）：
         // 检测被取消（用户拉详情）或中途失败时，已经查过的剧不会在下次启动被重复拉一遍。
-        val favorites = if (force || intervalMs <= 0L) {
+        val effectiveInterval = maxOf(intervalMs, skipCheckedWithinMs)
+        val favorites = if (force || effectiveInterval <= 0L) {
             allFavorites
         } else {
-            allFavorites.filter { it.lastCheckedAt <= 0L || now - it.lastCheckedAt >= intervalMs }
+            allFavorites.filter { it.lastCheckedAt <= 0L || now - it.lastCheckedAt >= effectiveInterval }
         }
         if (favorites.isEmpty()) return@withContext 0
 
         // 详情优先：注册本次检测任务（用户拉详情时 cancelRunningCheck 取消），完成后自动清句柄
-        val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        val job = kotlinx.coroutines.currentCoroutineContext()[Job]
         runningJob = job
         job?.invokeOnCompletion { if (runningJob === job) runningJob = null }
 
