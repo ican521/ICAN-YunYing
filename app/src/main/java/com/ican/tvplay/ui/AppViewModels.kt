@@ -558,14 +558,16 @@ class UpdatesViewModel(container: AppContainer) : ViewModel() {
         val allowPopup = popupMode != SettingsRepository.POPUP_OFF &&
             (popupMode == SettingsRepository.POPUP_EACH_LAUNCH ||
                 settings.favoriteUpdatePopupDate() != today)
-        viewModelScope.launch {
-            // 冷启动延迟 60s 再跑追剧更新检测：让出启动后的网络给首页与用户首次详情；
-            // 到时若仍在播放页（播放会话存活），每 15s 复查，退出播放后再跑，不与播放抢带宽
-            kotlinx.coroutines.delay(60_000)
-            while (com.ican.tvplay.player.core.Players.hasActivePlayback) {
-                kotlinx.coroutines.delay(15_000)
+        if (settings.favoriteUpdatePeriod.value != SettingsRepository.PERIOD_OFF) {
+            viewModelScope.launch {
+                // 冷启动延迟 60s 再跑追剧更新检测：让出启动后的网络给首页与用户首次详情；
+                // 到时若仍在播放页（播放会话存活），每 15s 复查，退出播放后再跑，不与播放抢带宽
+                kotlinx.coroutines.delay(60_000)
+                while (com.ican.tvplay.player.core.Players.hasActivePlayback) {
+                    kotlinx.coroutines.delay(15_000)
+                }
+                runCatching { checker.check(force = false) }
             }
-            runCatching { checker.check(force = false) }
         }
         val items = if (allowPopup) computeTodayScheduleItems() else emptyList()
         _startupPopupItems.value = items

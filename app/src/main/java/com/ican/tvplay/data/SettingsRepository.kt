@@ -706,6 +706,9 @@ class SettingsRepository(context: Context) {
         /** 检测周期：每周（同一自然周只检测一次） */
         const val PERIOD_WEEKLY = 2
 
+        /** 检测周期：关闭（启动/进详情后都不自动检测，手动「重新检查」仍可用） */
+        const val PERIOD_OFF = 3
+
         /** 更新弹窗：关闭 */
         const val POPUP_OFF = 0
 

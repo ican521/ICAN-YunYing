@@ -297,23 +297,27 @@ fun SettingsScreen(
         item {
         Card(modifier = Modifier.fillMaxWidth()) {
             // 追剧更新检测：查收藏剧集所有线路里的最新集号，判断是否还有没看到的最新一集
+            // 下标 → 存储值：关闭=3 / 每次启动=0 / 每天=1 / 每周=2（沿用旧值的含义）
+            val periodValues = listOf(3, 0, 1, 2)
             OverlayDropdownPreference(
                 title = "追剧更新检测",
                 summary = "检测收藏剧集是否还有没看到的最新一集",
-                items = listOf("每次启动", "每天", "每周"),
-                selectedIndex = favoriteUpdatePeriod.coerceIn(0, 2),
+                items = listOf("关闭", "每次启动", "每天", "每周"),
+                selectedIndex = periodValues.indexOf(favoriteUpdatePeriod).coerceAtLeast(0),
                 onSelectedIndexChange = { index ->
-                    viewModel.setFavoriteUpdatePeriod(index)
+                    viewModel.setFavoriteUpdatePeriod(periodValues[index])
                 },
             )
-            // 更新弹窗：内容来自「追番更新」里为每部剧设置的周几，只在当天弹；这里控制频率
+            // 追番更新弹窗：内容来自「追番更新」里为每部剧设置的周几，只在当天弹；这里控制频率
+            // 下标 → 存储值：关闭=0 / 每次启动=2 / 每天=1
+            val popupModes = listOf(0, 2, 1)
             OverlayDropdownPreference(
-                title = "更新弹窗",
+                title = "追番更新弹窗",
                 summary = "追番里设置了周几更新的剧，到那天按这里的频率弹出提醒",
-                items = listOf("关闭", "每天", "每次启动"),
-                selectedIndex = favoriteUpdatePopupMode.coerceIn(0, 2),
+                items = listOf("关闭", "每次启动", "每天"),
+                selectedIndex = popupModes.indexOf(favoriteUpdatePopupMode).coerceAtLeast(0),
                 onSelectedIndexChange = { index ->
-                    viewModel.setFavoriteUpdatePopupMode(index)
+                    viewModel.setFavoriteUpdatePopupMode(popupModes[index])
                 },
             )
         }

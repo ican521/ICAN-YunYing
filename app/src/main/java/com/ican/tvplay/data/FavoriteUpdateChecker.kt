@@ -150,6 +150,7 @@ class FavoriteUpdateChecker(
         skipWithinMs: Long = 5 * 60_000L,
     ) {
         if (isRunning()) return
+        if (settings.favoriteUpdatePeriod.value == SettingsRepository.PERIOD_OFF) return
         resumeScope.launch {
             delay(delayMs)
             runCatching { check(force = false, skipCheckedWithinMs = skipWithinMs) }
@@ -169,6 +170,10 @@ class FavoriteUpdateChecker(
         onItemUpdated: (suspend () -> Unit)? = null,
         onProgress: ((done: Int, total: Int) -> Unit)? = null,
     ): Int = withContext(Dispatchers.IO) {
+        // 「关闭」只拦自动检测，手动「重新检查」（force）照旧可用
+        if (!force && settings.favoriteUpdatePeriod.value == SettingsRepository.PERIOD_OFF) {
+            return@withContext 0
+        }
         val configUrl = settings.configUrl.value
         if (configUrl.isBlank()) return@withContext 0
 
