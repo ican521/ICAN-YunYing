@@ -40,9 +40,13 @@ object EpisodeNumber {
     /** 标题本身就是数字：「22」 */
     private val plainPattern = Regex("""^(\d{1,5})$""")
 
+    /** 标题末尾的媒体扩展名：「C! 深 15.mp4」里的 15 才是集号，不能被当成小数 */
+    private val mediaExtPattern =
+        Regex("""\.(?:mp4|mkv|m2ts|ts|rmvb|rm|mov|avi|m4v|flv|wmv|webm)$""", RegexOption.IGNORE_CASE)
+
     /** 解析单个集标题里的集号；解析不出返回 null */
     fun parse(title: String): Int? {
-        val text = title.trim()
+        val text = title.trim().replace(mediaExtPattern, "").trim()
         if (text.isEmpty()) return null
         // 多个候选时取最后一个：「第二季 第22集」这类序号靠后的才是集号
         hanPattern.findAll(text).lastOrNull()?.groupValues?.getOrNull(1)?.toPositive()
