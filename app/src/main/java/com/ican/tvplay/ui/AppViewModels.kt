@@ -548,7 +548,7 @@ class UpdatesViewModel(container: AppContainer) : ViewModel() {
 
     /**
      * 启动提醒：按用户为收藏配置的「每周更新时间」筛出今天会更新的剧，
-     * 与站源集数检测无关；追剧更新检测照常后台跑，只用于追番更新页。
+     * 与站源集数检测无关；追番更新检测照常后台跑，只用于追番更新页。
      * 更新弹窗频率：0 关闭 / 1 每天一次 / 2 每次启动；空列表 = 不弹面板。
      */
     suspend fun startupTodayUpdates(): List<com.ican.tvplay.data.FavoriteUpdateItem> {
@@ -560,7 +560,7 @@ class UpdatesViewModel(container: AppContainer) : ViewModel() {
                 settings.favoriteUpdatePopupDate() != today)
         if (settings.favoriteUpdatePeriod.value != SettingsRepository.PERIOD_OFF) {
             viewModelScope.launch {
-                // 冷启动延迟 60s 再跑追剧更新检测：让出启动后的网络给首页与用户首次详情；
+                // 冷启动延迟 60s 再跑追番更新检测：让出启动后的网络给首页与用户首次详情；
                 // 到时若仍在播放页（播放会话存活），每 15s 复查，退出播放后再跑，不与播放抢带宽
                 kotlinx.coroutines.delay(60_000)
                 while (com.ican.tvplay.player.core.Players.hasActivePlayback) {

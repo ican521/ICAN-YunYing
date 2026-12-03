@@ -446,7 +446,7 @@ class SettingsRepository(context: Context) {
         _syncMode.value = mode
     }
 
-    // ---- 追剧更新检测 ----
+    // ---- 追番更新检测 ----
 
     /**
      * 检测周期（[PERIOD_EACH_LAUNCH] = 每次启动，[PERIOD_DAILY] = 每天自然日一次，
@@ -683,7 +683,7 @@ class SettingsRepository(context: Context) {
         /** 首页宽卡（4:3）列数覆盖（竖屏；缺省 = 默认） */
         const val KEY_WIDE_COLUMNS_PORTRAIT = "home_wide_columns_port"
         const val KEY_SYNC_MODE = "sync_mode"
-        // 追剧更新检测周期：0 每次启动 / 1 每天 / 2 每周（自然周，周一 0 点起）
+        // 追番更新检测周期：0 每次启动 / 1 每天 / 2 每周（自然周，周一 0 点起）
         const val KEY_FAVORITE_UPDATE_PERIOD = "favorite_update_period"
         const val KEY_FAVORITE_UPDATE_PERIOD_MIGRATED = "favorite_update_period_migrated"
         // 更新弹窗频率：0 关闭 / 1 每天一次 / 2 每次启动

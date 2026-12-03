@@ -296,11 +296,11 @@ fun SettingsScreen(
 
         item {
         Card(modifier = Modifier.fillMaxWidth()) {
-            // 追剧更新检测：查收藏剧集所有线路里的最新集号，判断是否还有没看到的最新一集
+            // 追番更新检测：查收藏剧集所有线路里的最新集号，判断是否还有没看到的最新一集
             // 下标 → 存储值：关闭=3 / 每次启动=0 / 每天=1 / 每周=2（沿用旧值的含义）
             val periodValues = listOf(3, 0, 1, 2)
             OverlayDropdownPreference(
-                title = "追剧更新检测",
+                title = "追番更新检测",
                 summary = "检测收藏剧集是否还有没看到的最新一集",
                 items = listOf("关闭", "每次启动", "每天", "每周"),
                 selectedIndex = periodValues.indexOf(favoriteUpdatePeriod).coerceAtLeast(0),
