@@ -123,6 +123,7 @@ class FavoriteUpdateChecker(
             runningJob?.cancel()
             runningJob = null
         }
+
     }
 
     /**
@@ -140,9 +141,19 @@ class FavoriteUpdateChecker(
 
         val now = System.currentTimeMillis()
         val intervalMs = settings.favoriteUpdateIntervalHours.value * 60L * 60L * 1000L
-        if (!force && intervalMs > 0 && now - settings.favoriteUpdateLastCheckAt() < intervalMs) {
+        val allFavorites = favoriteDao.getAll()
+        if (allFavorites.isEmpty()) {
+            settings.setFavoriteUpdateLastCheckAt(now)
             return@withContext 0
         }
+        // 按单部剧节流（interval=0 = 每次启动都检测）：
+        // 检测被取消（用户拉详情）或中途失败时，已经查过的剧不会在下次启动被重复拉一遍。
+        val favorites = if (force || intervalMs <= 0L) {
+            allFavorites
+        } else {
+            allFavorites.filter { it.lastCheckedAt <= 0L || now - it.lastCheckedAt >= intervalMs }
+        }
+        if (favorites.isEmpty()) return@withContext 0
 
         // 详情优先：注册本次检测任务（用户拉详情时 cancelRunningCheck 取消），完成后自动清句柄
         val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
@@ -150,60 +161,92 @@ class FavoriteUpdateChecker(
         job?.invokeOnCompletion { if (runningJob === job) runningJob = null }
 
         val config = apiClient.loadConfig(configUrl) ?: return@withContext 0
-        val favorites = favoriteDao.getAll()
-        if (favorites.isEmpty()) {
-            settings.setFavoriteUpdateLastCheckAt(now)
-            return@withContext 0
-        }
-
         val defaultSite = config.sites.firstOrNull { it.key == settings.siteKey.value }
-        val semaphore = Semaphore(4)
-        val flags = coroutineScope {
-            favorites.map { favorite ->
+
+        // 同一站源的收藏合并成一次详情请求：30 部集中在 2 个站源时请求数从 30 降到 2；
+        // 站源之间并发 3 路，避免单个慢站源拖住全部。
+        val bySite = favorites.groupBy { it.sourceKey }
+        val semaphore = Semaphore(3)
+        val increased = coroutineScope {
+            bySite.entries.map { (sourceKey, items) ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
-                        val site = config.sites.firstOrNull { it.key == favorite.sourceKey }
+                        val site = config.sites.firstOrNull { it.key == sourceKey }
                             ?: defaultSite
                             ?: return@withPermit 0
-                        val latest = withTimeoutOrNull(20_000L) {
-                            runCatching { fetchEpisodeCount(site, config.spider, favorite.videoId) }
-                                .onFailure {
-                                    Log.d(TAG, "check fail ${favorite.title}: ${it.message}")
-                                }.getOrNull()
+                        val counts = runCatching {
+                            fetchEpisodeCounts(site, config.spider, items.map { it.videoId })
+                        }.onFailure {
+                            Log.d(TAG, "check fail site=$sourceKey: ${it.message}")
+                        }.getOrDefault(emptyMap())
+                        var hit = 0
+                        items.forEach { favorite ->
+                            val latest = counts[favorite.videoId] ?: return@forEach
+                            if (latest <= 0) return@forEach
+                            if (applyResult(favorite, latest, System.currentTimeMillis())) {
+                                onItemUpdated?.invoke()
+                                hit++
+                            }
                         }
-                        if (latest == null || latest <= 0) return@withPermit 0
-                        if (applyResult(favorite, latest, System.currentTimeMillis())) {
-                            onItemUpdated?.invoke()
-                            1
-                        } else {
-                            0
-                        }
+                        hit
                     }
                 }
-            }.awaitAll()
+            }.awaitAll().sum()
         }
-        val increased = flags.sum()
         settings.setFavoriteUpdateLastCheckAt(System.currentTimeMillis())
-        Log.d(TAG, "check done favorites=${favorites.size} increased=$increased")
+        Log.d(TAG, "check done sites=${bySite.size} favorites=${favorites.size} increased=$increased")
         increased
     }
 
-    /** 取站源详情里首条线路的集数（与播放页「更新至第 x 集」口径一致）；无法解析返回 0 */
-    private suspend fun fetchEpisodeCount(
+    /**
+     * 批量取一批剧的最新集数：先按站源合并拉一次详情，返回里缺的 ID 再单独补拉
+     * （有的站源不认逗号分隔 ids）。整批 40s 上限，单部补拉 20s 上限。
+     */
+    private suspend fun fetchEpisodeCounts(
         site: TvBoxSite,
         configSpider: String,
-        videoId: String,
-    ): Int {
-        val item: VodItem = (if (site.isSpider()) {
-            val jarSpec = site.jar.ifBlank { configSpider }
-            val spider = spiderManager.getSpider(site, jarSpec) ?: return 0
-            VodParse.parseVodListJson(
-                spiderManager.detailContent(spider, listOf(videoId)),
-            ).firstOrNull()
-        } else {
-            apiClient.detail(site, videoId)
-        }) ?: return 0
+        videoIds: List<String>,
+    ): Map<String, Int> = withContext(Dispatchers.IO) {
+        val wanted = videoIds.filter { it.isNotBlank() }.distinct()
+        if (wanted.isEmpty()) return@withContext emptyMap()
+        val result = linkedMapOf<String, Int>()
+        val batchItems = withTimeoutOrNull(40_000L) {
+            runCatching { fetchItems(site, configSpider, wanted) }.getOrDefault(emptyList())
+        }.orEmpty()
+        batchItems.forEach { item ->
+            val id = item.vodId
+            if (id.isBlank() || result.containsKey(id)) return@forEach
+            val count = episodeCountOf(item)
+            if (count > 0) result[id] = count
+        }
+        // 批量没覆盖到的逐个补拉（站源只认单 ID 时走这里）
+        wanted.filterNot { result.containsKey(it) }.forEach { id ->
+            val single = withTimeoutOrNull(20_000L) {
+                runCatching { fetchItems(site, configSpider, listOf(id)).firstOrNull() }.getOrNull()
+            }
+            val count = single?.let { episodeCountOf(it) } ?: 0
+            if (count > 0) result[id] = count
+        }
+        result
+    }
+
+    /** 拉详情原始条目：spider 走 detailContent，普通采集站走批量 detail */
+    private suspend fun fetchItems(
+        site: TvBoxSite,
+        configSpider: String,
+        ids: List<String>,
+    ): List<VodItem> = if (site.isSpider()) {
+        val jarSpec = site.jar.ifBlank { configSpider }
+        val spider = spiderManager.getSpider(site, jarSpec) ?: return emptyList()
+        VodParse.parseVodListJson(spiderManager.detailContent(spider, ids))
+    } else {
+        apiClient.detailBatch(site, ids)
+    }
+
+    /** 详情条目的集数（首条线路，与播放页「更新至第 x 集」口径一致）；无法解析返回 0 */
+    private fun episodeCountOf(item: VodItem): Int {
         val video = with(VodParse) { item.toVideo(withEpisodes = true) }
+        if (video.playSources.isEmpty() && video.episodes.isEmpty()) return 0
         return video.playSources.firstOrNull()?.episodes?.size
             ?: video.episodes.size
     }

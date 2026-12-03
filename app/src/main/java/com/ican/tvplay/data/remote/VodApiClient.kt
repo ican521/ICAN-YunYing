@@ -501,6 +501,23 @@ class VodApiClient(
     }
 
     /**
+     * 详情批量（ac=detail&ids=1,2,3）：采集站普遍支持逗号分隔多 ID，
+     * 追更检测按站源合并请求用；有的站源只认单个 ID，调用方需按返回缺失回退单拉。
+     */
+    suspend fun detailBatch(site: TvBoxSite, vodIds: List<String>): List<VodItem> =
+        withContext(Dispatchers.IO) {
+            val ids = vodIds.filter { it.isNotBlank() }.distinct()
+            if (ids.isEmpty()) return@withContext emptyList()
+            runCatching {
+                val url = buildUrl(site.api, mapOf("ac" to "detail", "ids" to ids.joinToString(",")))
+                Log.d(TAG, "detailBatch size=${ids.size} url=${url.take(300)}")
+                val body = get(url, site.headerMap())
+                Log.d(TAG, "detailBatch bytes=${body.length}, head=${body.take(200)}")
+                json.decodeFromString<VodDetailResult>(body).list
+            }.onFailure { Log.e(TAG, "detailBatch fail", it) }.getOrDefault(emptyList())
+        }
+
+    /**
      * type=4 站点的播放解析（fongmi SiteApi.loadPlayerContent 的 type 4 分支）：
      * GET api?play=<选集地址/ID>&flag=<线路> → 返回 {url, header, parse, jx}
      */
