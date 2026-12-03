@@ -42,9 +42,10 @@ data class FavoriteUpdateItem(
 object FavoriteUpdates {
 
     /**
-     * 由收藏表计算「详情页集数比上次记录变多了」的列表：
-     * 只比较详情页集数（[FavoriteEntity.episodeCount]）与上次已确认的集数（ackEpisodeCount），
-     * 与当前看到第几集无关；历史记录只用于展示「已看到」和点击进入时的续播位置。
+     * 由收藏表计算「攒着未看」列表：只要站源总集数比「已看到集数」多就算一条，
+     * 与站源这一次有没有加更无关。
+     * 「已看到集数」取历史记录里的当前播放集 + 1（没有历史 = 一集没看）；
+     * 手动「已看」把 ackEpisodeCount 推到总集数，用它压制到这部剧下次加更 —— 所以取两者较大值。
      */
     fun compute(
         favorites: List<FavoriteEntity>,
@@ -56,8 +57,9 @@ object FavoriteUpdates {
             val total = favorite.episodeCount
             if (total <= 0) return@mapNotNull null
             val history = historyById[favorite.videoId]
+            val seen = ((history?.episodeIndex ?: -1) + 1).coerceIn(0, total)
             val acked = favorite.ackEpisodeCount.coerceIn(0, total)
-            if (acked >= total) return@mapNotNull null
+            if (maxOf(acked, seen) >= total) return@mapNotNull null
             FavoriteUpdateItem(
                 favorite = favorite,
                 history = history,

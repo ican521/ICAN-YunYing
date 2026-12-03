@@ -181,7 +181,7 @@ suspend fun HistoryDao.upsertKeepingCover(history: HistoryEntity) {
 
 @Database(
     entities = [FavoriteEntity::class, HistoryEntity::class, DeviceEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -253,6 +253,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v8→v9：「已看基线」语义改为跟观看进度走，把历史上被「全部标记已读」推到总集数的
+         *  基线回落到实际看到的集数（无历史 = 0），否则这些剧会被永久藏起来 */
+        private val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE favorites SET ackEpisodeCount = MIN(" +
+                        "ackEpisodeCount, COALESCE((" +
+                        "SELECT h.episodeIndex + 1 FROM history h WHERE h.videoId = favorites.videoId" +
+                        "), 0))",
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -262,6 +275,7 @@ abstract class AppDatabase : RoomDatabase() {
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
                     MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+                    MIGRATION_8_9,
                 )
                 .fallbackToDestructiveMigration()
                 .build()

@@ -179,7 +179,8 @@ fun UpdateScreen(
                             )
                             ArrowPreference(
                                 title = "全部标记已读",
-                                summary = "把当前所有更新标记为已看",
+                                // 列表按「已看到集数」判定：标记已读=压住到这部剧下次加更为止
+                                summary = "清掉这些更新，等站源出新集再提醒",
                                 enabled = hasUpdates,
                                 // 批量操作会清空整个「攒着未看」列表：先二次确认，避免误触
                                 onClick = { showMarkAllConfirm = true },
@@ -224,7 +225,7 @@ fun UpdateScreen(
         show = showMarkAllConfirm,
         title = "全部标记已读",
         content = if (hasUpdates) {
-            "把攒着的 ${updates.size} 部更新全部标记为已看？标记后列表会清空。"
+            "把攒着的 ${updates.size} 部更新全部标记为已看？标记后列表清空，等站源再出新集才会重新出现。"
         } else {
             "当前没有攒着的更新。"
         },
