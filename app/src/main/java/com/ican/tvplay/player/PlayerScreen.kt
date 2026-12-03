@@ -195,6 +195,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import com.ican.tvplay.data.BACKGROUND_OFF
+import com.ican.tvplay.data.EpisodeNumber
 import com.ican.tvplay.data.SettingsRepository
 import com.ican.tvplay.data.BACKGROUND_ON
 import com.ican.tvplay.data.SUBTITLE_MAX_POSITION
@@ -6230,12 +6231,8 @@ private const val HIDE_DELAY_MS = 5_000L
 private const val GRID_TAB_SELECTED_SCALE = 19f / 16f
 private const val GRID_TAB_TEXT_ANIM_MS = 100
 
-/** 网盘类站源选集标题的体积前缀：[2.8GB] / 【512MB】等，可连续出现多个，全屏标题展示前剔除 */
-private val EPISODE_SIZE_PREFIX =
-    Regex("""^\s*(?:[\[【]\s*[\d.]+\s*(?i:GB|MB|TB|KB)\s*[\]】]\s*)+""")
-
-private fun cleanEpisodeTitle(title: String): String =
-    title.replace(EPISODE_SIZE_PREFIX, "").trim()
+/** 网盘类站源选集标题的体积前缀：[2.8GB] / 【512MB】等，规则与列表页共用 EpisodeNumber.cleanTitle */
+private fun cleanEpisodeTitle(title: String): String = EpisodeNumber.cleanTitle(title)
 
 /** 单次播放会话内自动兜底（换线路/换站源）的总次数上限，防止沿站源链无限解析 */
 private const val MAX_AUTO_FALLBACK = 2

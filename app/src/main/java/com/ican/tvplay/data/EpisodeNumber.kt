@@ -64,6 +64,20 @@ object EpisodeNumber {
     private fun String.toPositive(): Int? =
         toIntOrNull()?.takeIf { it > 0 && it <= 2000 }
 
+    /** 网盘类站源选集标题的体积前缀：[2.8GB] / 【512MB】/ [1.21G]，可连续出现多个 */
+    private val sizePrefixPattern =
+        Regex("""^\s*(?:[\[【]\s*[\d.]+\s*(?i:GB|MB|TB|KB|G|M|T|K)\s*[\]】]\s*)+""")
+
+    /** 剔除体积前缀后的标题（播放页全屏标题、历史页电影条目用） */
+    fun cleanTitle(title: String): String = title.replace(sizePrefixPattern, "").trim()
+
+    /**
+     * 列表里展示用的集数文案：解析出集号就是「第 N 集」，
+     * 解析不出（电影、正片这类没有编号的）就退回剔除体积前缀的原标题。
+     */
+    fun episodeLabel(title: String): String =
+        parse(title)?.let { "第${it}集" } ?: cleanTitle(title)
+
     /**
      * 一部剧的最新集号：把所有线路的每集标题都解析一遍，取最大值。
      * 全部线路都解析不出集号时，退回「条目数最多的那条线路」的长度（电影/无编号命名站源）。

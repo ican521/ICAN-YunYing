@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.ican.tvplay.data.EpisodeNumber
 import com.ican.tvplay.data.FavoriteUpdateItem
 import com.ican.tvplay.ui.UpdatesViewModel
 import com.ican.tvplay.ui.appViewModel
@@ -452,6 +453,10 @@ private fun PopupUpdateRow(
     }
 }
 
-/** 「已看到」后面紧跟的集标题：取历史记录里那一集的视频标题，没有历史就是未开始观看 */
+/** 「已看到」后面紧跟的集号：解析得出就是「第 N 集」，解析不出退回剔除体积前缀的标题，没有历史就是未开始观看 */
 private fun FavoriteUpdateItem.seenEpisodeTitle(): String =
-    history?.episodeTitle?.takeIf { it.isNotBlank() } ?: "未开始观看"
+    history?.episodeTitle
+        ?.takeIf { it.isNotBlank() }
+        ?.let { EpisodeNumber.episodeLabel(it) }
+        ?.takeIf { it.isNotBlank() }
+        ?: "未开始观看"

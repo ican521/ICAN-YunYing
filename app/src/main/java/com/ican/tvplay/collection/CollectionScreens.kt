@@ -65,6 +65,7 @@ import top.yukonga.miuix.kmp.utils.pressable
 import com.ican.tvplay.ui.components.PosterCaption
 import com.ican.tvplay.ui.components.PosterImage
 import com.ican.tvplay.ui.components.posterCaptionScrim
+import com.ican.tvplay.data.EpisodeNumber
 import com.ican.tvplay.data.local.FavoriteEntity
 import com.ican.tvplay.data.local.HistoryEntity
 import com.ican.tvplay.ui.CollectionViewModel
@@ -709,7 +710,10 @@ private fun HistoryCard(
             )
             PosterCaption(
                 title = history.title,
-                subtitle = history.episodeTitle.takeIf { it.isNotBlank() },
+                // 副标题只留集数：解析得出就是「第 N 集」，电影这类没有编号的退回去掉体积前缀的原标题
+                subtitle = history.episodeTitle
+                    .takeIf { it.isNotBlank() }
+                    ?.let { EpisodeNumber.episodeLabel(it) },
                 modifier = Modifier.align(Alignment.BottomStart),
             )
 
